@@ -1,0 +1,3 @@
+set midi 1
+loadtos data/emutos2.img
+loadprg Samples/FS/auto/midisyn.tos

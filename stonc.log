@@ -1,0 +1,15 @@
+added drive c: /Users/jerome/STonSynth/Samples/FS
+Loading TOS2 image `data/emutos2.img'...
+Loading `data/cartridge.img'...
+Bus error at 00e003fa, sp=00004df8, sr=2700 addr=00ff8282 read -> 00e00400
+Bus error at 00e003fa, sp=00004de0, sr=2710 addr=00ff8400 read -> 00e00400
+Bus error at 00e003fa, sp=00004de0, sr=2710 addr=00ff8282 read -> 00e00400
+Bus error at 00e003fa, sp=00004dec, sr=2710 addr=00ff8e09 read -> 00e00400
+Bus error at 00e003fa, sp=00004dec, sr=2710 addr=00ff8961 read -> 00e00400
+Shiftmod set (pc=e07ed2, mode=2)
+Illegal Exception at 00e00734: opcode 42c0
+Exception 4 at pc=00e00734, sp=00004df0 (iw=42c0) -> 00e00766
+Bus error at 00e007ec, sp=00004df0, sr=2700 addr=00fffa40 read -> 00e007f2
+HDC: talking but no client
+MIDI Note ON: ch=1 note=60 vel=110
+HDC: talking but no client

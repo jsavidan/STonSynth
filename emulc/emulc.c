@@ -66,7 +66,7 @@ void ec_set_magic_handler(int key, void (*magic_handler)(int))
 }
   
 
-#define MAGIC_KEY1 (((int)'²') & 0xFF)
+#define MAGIC_KEY1 (((int)'\x01') & 0xFF) /* Ctrl+A */
 #define MAGIC_KEY2 (((int)'\x1d') & 0xFF) /* ^] HO */
 
 /*

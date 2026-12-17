@@ -94,6 +94,7 @@
 #include "defs.h"
 #include "fifo.h"
 #include "ikbd.h"
+#include "midi.h"
 
 Acia ikbd_acia, midi_acia;
 
@@ -111,9 +112,9 @@ B LOAD_B_fffc04(void)
 }
 B LOAD_B_fffc06(void)
 {
-  return acia_get_rdr(midi_acia);
+  B v = acia_get_rdr(midi_acia);
+  return v;
 }
-
 void STORE_B_fffc00(B v)
 {
   acia_set_cr(ikbd_acia, v);
@@ -152,6 +153,10 @@ void acias_init(void)
 
   acia_set_output(ikbd_acia, my_ikbd_send_byte, NULL);
   acia_set_input(ikbd_acia, fifo_get_char_void, (void *) ikbd_acia_fifo);
+  {
+    extern int midi;
+    if (midi) init_midi();
+  }
 }
 
 
@@ -290,11 +295,19 @@ unsigned char acia_get_sr(Acia a)
   if(!a->valid) {
     v = 0 ;
   } else {
+    if (!a->rdrf && a->input_func != NULL) {
+      int c = a->input_func(a->input_obj);
+      if (c != -1) {
+        a->rdr = c & a->byte_mask;
+        a->rdrf = 1;
+        acia_check_irq(a);
+      }
+    }
     v = a->rdrf | (a->tdre<<1) | (a->overrun<<5) | (a->irq<<7) ;
   }
-  /* ec_stderr("acia_get_sr() -> 0x%02x\n", v); */
   return v;
 }
+
   
 void acia_set_cr(Acia a, unsigned char val)
 {
@@ -410,6 +423,7 @@ unsigned char acia_get_rdr(Acia a)
     acias_update_irq();
   }
   /* ec_stderr("acia_get_rdr() -> 0x%02x\n", (unsigned) a->rdr); */
+
   return a->rdr ;
 }
 

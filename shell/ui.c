@@ -21,6 +21,11 @@
 #include "ui.h"
 #include "vars.h"
  
+extern void ym_audio_test(void);
+extern void midi_send_note_on(unsigned char channel, unsigned char note, unsigned char velocity);
+extern void midi_send_note_off(unsigned char channel, unsigned char note, unsigned char velocity);
+
+
 extern char *readline(void);
 extern void add_history(void);
 
@@ -439,6 +444,26 @@ void ui_do_command(char *p)
     ec_fatal("fatal");
   } else if(!strcmp(w, "help")) {
     ui_cmd_help(ui_argc, ui_argv);
+  } else if(!strcmp(w, "ymtest")) {
+    ec_stderr("Playing YM2149 test arpeggio...\n");
+    ym_audio_test();
+  } else if(!strcmp(w, "midinote")) {
+    if(ui_argc < 3) {
+      ec_stderr("usage: midinote on|off <note 0..127> [vel 0..127] [ch 1..16]\n");
+      return;
+    }
+    int note = atoi(ui_argv[2]) & 0x7F;
+    int vel  = (ui_argc >= 4) ? (atoi(ui_argv[3]) & 0x7F) : 100;
+    int ch   = (ui_argc >= 5) ? ((atoi(ui_argv[4]) - 1) & 0x0F) : 0;
+    if(!strcmp(ui_argv[1], "on")) {
+      midi_send_note_on((unsigned char)ch, (unsigned char)note, (unsigned char)vel);
+      ec_stderr("MIDI Note ON: ch=%d note=%d vel=%d\n", ch + 1, note, vel);
+    } else if(!strcmp(ui_argv[1], "off")) {
+      midi_send_note_off((unsigned char)ch, (unsigned char)note, (unsigned char)vel);
+      ec_stderr("MIDI Note OFF: ch=%d note=%d vel=%d\n", ch + 1, note, vel);
+    } else {
+      ec_stderr("usage: midinote on|off <note 0..127> [vel 0..127] [ch 1..16]\n");
+    }
   } else if(!strcmp(w, "set")) {
     if(ui_argc != 3) {
       ec_stderr("usage: set <variable> <value>\n");

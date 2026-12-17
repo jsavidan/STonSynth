@@ -308,12 +308,64 @@ int boss_cmd_go(int argc, char **argv)
 
 void biosdisk_init(void);
 
+int boss_cmd_loadprg(int argc, char **argv)
+{
+  FILE *f;
+  unsigned char hdr[28];
+  long text_len, data_len, total_len;
+  const UL load_addr = 0x010000UL;
+
+  if (argc != 2) {
+    ec_stderr("usage: loadprg <file.tos>\n");
+    return 1;
+  }
+
+  if (boss_reinit()) {
+    ec_stderr("emulator could not initialize itself\n");
+    return 1;
+  }
+
+  f = fopen(argv[1], "rb");
+  if (f == NULL) {
+    ec_stderr("loadprg: cannot open `%s'\n", argv[1]);
+    return 1;
+  }
+
+  if (fread(hdr, 1, 28, f) != 28 || hdr[0] != 0x60 || hdr[1] != 0x1A) {
+    ec_stderr("loadprg: `%s' is not a valid Atari ST .TOS/.PRG executable\n", argv[1]);
+    fclose(f);
+    return 1;
+  }
+
+  text_len = ((long)hdr[2] << 24) | ((long)hdr[3] << 16) | ((long)hdr[4] << 8) | hdr[5];
+  data_len = ((long)hdr[6] << 24) | ((long)hdr[7] << 16) | ((long)hdr[8] << 8) | hdr[9];
+  total_len = text_len + data_len;
+
+  if (fread(mem + load_addr, 1, total_len, f) != (size_t)total_len) {
+    ec_stderr("loadprg: short read on `%s'\n", argv[1]);
+    fclose(f);
+    return 1;
+  }
+  fclose(f);
+
+  /* Place le CPU en mode Superviseur avec une pile valide et saute au début du code */
+  sr = 0x2700;
+  dreg[15] = 0x008000UL;
+  pc = load_addr;
+
+  ec_stderr("Loaded `%s' (%ld bytes) at 0x%06lx, starting 68000...\n",
+            argv[1], total_len, load_addr);
+  boss_go();
+  return 0;
+}
+
 
 int boss_init(void) 
 {
   /* register commands */
   
   ui_register_command("loadtos", boss_cmd_loadtos, "TODO");
+  ui_register_command("loadprg", boss_cmd_loadprg, "usage: loadprg <atari_prg_or_tos_file>");
   ui_register_command("loadcart", boss_cmd_loadcart, "TODO");
   ui_register_command("go", boss_cmd_go, "TODO");
   ui_register_command("show", boss_cmd_show, "TODO");

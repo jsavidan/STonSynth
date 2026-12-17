@@ -261,7 +261,9 @@ struct screen_chars {
   int sum[25];
 };
 
-struct screen_chars sc1, sc2, *oldscreen, *curscreen, *tmpscreen;
+struct screen_chars sc1, sc2;
+struct screen_chars *oldscreen = &sc2, *curscreen = &sc1, *tmpscreen;
+
 
 static int compute_sum(te_wchar *c)
 {
@@ -538,29 +540,24 @@ void ocr_raw_capture(char *vbase, int rez, te_wchar *screenbuf);
 void ocr_screen_shifter(void)
 {
   int i;
-  
-#if 0 /* HO . */
-  /* TODO, better handling of this */
-  if (vbase >= 0x400000) {
-    for (i = 0; i < 80 * 25; i++) {
-      curscreen->c[i] = '#';
-    }
-  } else {
-    ocr_capture(mem+vbase, shiftmod, curscreen->c);
-  }
-#else
+  if (curscreen == NULL || oldscreen == NULL) return;
+  if (fnt8hash == NULL || fnt16hash == NULL) return;
+  if (vbase >= 0x400000) return;
+
   ocr_capture(mem+vbase, shiftmod, curscreen->c);
-#endif /* HO . */
-  for (i = 0; i < 25; i++) {
-    do_line_plain(i, screen_term);
+  if (screen_term != NULL) {
+    for (i = 0; i < 25; i++) {
+      do_line_plain(i, screen_term);
+    }
+    te_move(screen_term, 24, 79);
+    te_refresh(screen_term);
   }
-  te_move(screen_term, 24, 79);
-  te_refresh(screen_term);
-  
+
   tmpscreen = oldscreen;
   oldscreen = curscreen;
   curscreen = tmpscreen;
 }
+
 
 
 void ocr_raw_capture(char *vbase, int rez, te_wchar *screenbuf)

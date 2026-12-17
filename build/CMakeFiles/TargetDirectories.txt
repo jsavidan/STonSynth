@@ -1,0 +1,4 @@
+/Users/jerome/STonSynth/build/CMakeFiles/gen.dir
+/Users/jerome/STonSynth/build/CMakeFiles/stonsynth.dir
+/Users/jerome/STonSynth/build/CMakeFiles/edit_cache.dir
+/Users/jerome/STonSynth/build/CMakeFiles/rebuild_cache.dir
