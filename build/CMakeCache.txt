@@ -219,6 +219,9 @@ CURSES_INCLUDE_PATH:PATH=/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr
 //Path to a library.
 CURSES_NCURSES_LIBRARY:FILEPATH=/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/lib/libncurses.tbd
 
+//Path to a library.
+LIBM_LIBRARY:FILEPATH=/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/lib/libm.tbd
+
 //Path to a program.
 M4_EXECUTABLE:FILEPATH=/usr/bin/m4
 
@@ -236,6 +239,9 @@ SED_EXECUTABLE:FILEPATH=/usr/bin/sed
 
 //Default STonC data directory
 STONCDIR:PATH=/usr/local/share/stonc
+
+//Enable AT2150A shared resonant SVF filter extension
+STONSYNTH_ENABLE_AT2150:BOOL=ON
 
 //Enable SDL2 audio output backend
 STONSYNTH_ENABLE_AUDIO:BOOL=ON

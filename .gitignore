@@ -42,6 +42,8 @@
 *.idb
 *.pdb
 
+*.raw
+
 # Kernel Module Compile Results
 *.mod*
 *.cmd

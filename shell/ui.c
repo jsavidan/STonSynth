@@ -11,6 +11,7 @@
 # include <unistd.h>  /* for chdir */
 #endif
 #include <string.h>
+#include <stdint.h>
 
 #include "utils.h"
  
@@ -20,8 +21,10 @@
 #include "hash.h"
 #include "ui.h"
 #include "vars.h"
+
+#include "at2150.h"
  
-extern void ym_audio_test(void);
+
 extern void midi_send_note_on(unsigned char channel, unsigned char note, unsigned char velocity);
 extern void midi_send_note_off(unsigned char channel, unsigned char note, unsigned char velocity);
 
@@ -444,6 +447,111 @@ void ui_do_command(char *p)
     ec_fatal("fatal");
   } else if(!strcmp(w, "help")) {
     ui_cmd_help(ui_argc, ui_argv);
+  } else if(!strcmp(w, "at2150test")) {
+    ec_stderr("Playing AT2150A SVF sweep test...\n");
+    at2150_audio_test();
+  } else if(!strcmp(w, "at2150")) {
+    if(ui_argc < 2) {
+      ec_stderr("usage: at2150 status | reset | bypass | on [lp|bp|hp] | off | cutoff <0..255> | res <0..15> | mode <lp|bp|hp>\n");
+      return;
+    }
+    if(!strcmp(ui_argv[1], "status")) {
+      uint16_t id     = at2150_read_w(0x00);
+      uint16_t rev    = at2150_read_w(0x02);
+      uint16_t ctrl   = at2150_read_w(0x04);
+      uint16_t cutoff = at2150_read_w(0x06);
+      uint16_t res    = at2150_read_w(0x08);
+      uint16_t status = at2150_read_w(0x0A);
+      int mode = (ctrl >> 1) & 0x03;
+      const char *mname = (mode == 0) ? "LP" : (mode == 1) ? "BP" : (mode == 2) ? "HP" : "RSV";
+      ec_stderr("AT2150A id=0x%02x rev=0x%02x en=%d active=%d mode=%s cutoff=%u res=%u\n",
+                id, rev, ctrl & 1, status & 1, mname, cutoff, res);
+    } else if(!strcmp(ui_argv[1], "matrix")) {
+      if(at2150_capture_ymtest_raw("ref_ym.raw", 0) != 0 ||
+         at2150_capture_ymtest_raw("bypass_at2150.raw", 0) != 0 ||
+         at2150_capture_mode_raw("lp_at2150.raw", AT2150_MODE_LP, 140, 12) != 0 ||
+         at2150_capture_mode_raw("bp_at2150.raw", AT2150_MODE_BP, 140, 12) != 0 ||
+         at2150_capture_mode_raw("hp_at2150.raw", AT2150_MODE_HP, 140, 12) != 0) {
+        ec_stderr("error: failed to write AT2150 matrix dumps\n");
+        return;
+      }
+      ec_stderr("Wrote ref, bypass, lp, bp and hp dumps\n");
+    } else if(!strcmp(ui_argv[1], "refdump")) {
+      if(at2150_capture_ymtest_raw("ref_ym.raw", 0) != 0) {
+        ec_stderr("error: failed to write ref_ym.raw\n");
+        return;
+      }
+      if(at2150_capture_ymtest_raw("bypass_at2150.raw", 0) != 0) {
+        ec_stderr("error: failed to write bypass_at2150.raw\n");
+        return;
+      }
+      if(at2150_capture_ymtest_raw("lp_at2150.raw", 1) != 0) {
+        ec_stderr("error: failed to write lp_at2150.raw\n");
+        return;
+      }
+      ec_stderr("Wrote ref_ym.raw, bypass_at2150.raw and lp_at2150.raw\n");
+    } else if(!strcmp(ui_argv[1], "reset")) {
+      at2150_reset();
+      ec_stderr("AT2150A reset (bypass active).\n");
+    } else if(!strcmp(ui_argv[1], "bypass") || !strcmp(ui_argv[1], "off")) {
+      uint16_t ctrl = at2150_read_w(0x04) & ~0x01;
+      at2150_write_w(0x04, ctrl);
+      ec_stderr("AT2150A bypass enabled.\n");
+    } else if(!strcmp(ui_argv[1], "on")) {
+      uint16_t ctrl = at2150_read_w(0x04);
+      if(ui_argc >= 3) {
+        int mode = -1;
+        if(!strcmp(ui_argv[2], "lp")) mode = 0;
+        else if(!strcmp(ui_argv[2], "bp")) mode = 1;
+        else if(!strcmp(ui_argv[2], "hp")) mode = 2;
+        if(mode < 0) {
+          ec_stderr("unknown mode: %s (use lp|bp|hp)\n", ui_argv[2]);
+          return;
+        }
+        ctrl = (ctrl & ~0x06) | (uint16_t)(mode << 1);
+      }
+      ctrl |= 0x01;
+      at2150_write_w(0x04, ctrl);
+      ec_stderr("AT2150A filter enabled.\n");
+    } else if(!strcmp(ui_argv[1], "mode")) {
+      if(ui_argc < 3) {
+        ec_stderr("usage: at2150 mode lp|bp|hp\n");
+        return;
+      }
+      int mode = -1;
+      if(!strcmp(ui_argv[2], "lp")) mode = 0;
+      else if(!strcmp(ui_argv[2], "bp")) mode = 1;
+      else if(!strcmp(ui_argv[2], "hp")) mode = 2;
+      if(mode < 0) {
+        ec_stderr("unknown mode: %s (use lp|bp|hp)\n", ui_argv[2]);
+        return;
+      }
+      uint16_t ctrl = (at2150_read_w(0x04) & ~0x06) | (uint16_t)(mode << 1);
+      at2150_write_w(0x04, ctrl);
+      ec_stderr("AT2150A mode set to %s.\n", ui_argv[2]);
+    } else if(!strcmp(ui_argv[1], "cutoff")) {
+      if(ui_argc < 3) {
+        ec_stderr("usage: at2150 cutoff <0..255>\n");
+        return;
+      }
+      int val = atoi(ui_argv[2]);
+      if(val < 0) val = 0;
+      if(val > 255) val = 255;
+      at2150_write_w(0x06, (uint16_t)val);
+      ec_stderr("AT2150A cutoff=%d\n", val);
+    } else if(!strcmp(ui_argv[1], "res")) {
+      if(ui_argc < 3) {
+        ec_stderr("usage: at2150 res <0..15>\n");
+        return;
+      }
+      int val = atoi(ui_argv[2]);
+      if(val < 0) val = 0;
+      if(val > 15) val = 15;
+      at2150_write_w(0x08, (uint16_t)val);
+      ec_stderr("AT2150A resonance=%d\n", val);
+    } else {
+      ec_stderr("unknown at2150 subcommand: %s\n", ui_argv[1]);
+    }
   } else if(!strcmp(w, "ymtest")) {
     ec_stderr("Playing YM2149 test arpeggio...\n");
     ym_audio_test();

@@ -18,6 +18,8 @@
 #include "vars.h"
 
 #include "version.h"
+
+#include "at2150.h"
  
 #define MAINTAINER "Laurent Vogel <lvl2@club-internet.fr>"
 
@@ -93,6 +95,7 @@ int main (int argc, char *argv[])
         
         init_ui();
         boss_init();
+        at2150_reset();
         ui_welcome(
 "This is STonC version " VERSION ", based on STonX version 0.6.7-epsilon.\n"
 "STonC port (C) 1998-2004 by Laurent Vogel;\n"

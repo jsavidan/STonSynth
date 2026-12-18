@@ -80,7 +80,7 @@ build bin/gen: C_EXECUTABLE_LINKER__gen_ CMakeFiles/gen.dir/stonxcpu/gen.c.o
 build cmake_object_order_depends_target_stonsynth: phony || bin/gen gen/code.c gen/code.m4 gen/code0000.c gen/code0000.m4 gen/code0300.c gen/code0300.m4 gen/code0600.c gen/code0600.m4 gen/code0900.c gen/code0900.m4 gen/code1200.c gen/code1200.m4 gen/code1500.c gen/code1500.m4 gen/gendefs.m4 gen/version.h
 
 build CMakeFiles/stonsynth.dir/util/utils.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/util/utils.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/util/utils.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -89,7 +89,7 @@ build CMakeFiles/stonsynth.dir/util/utils.c.o: C_COMPILER__stonsynth_unscanned_ 
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/util/hash.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/util/hash.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/util/hash.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -98,7 +98,7 @@ build CMakeFiles/stonsynth.dir/util/hash.c.o: C_COMPILER__stonsynth_unscanned_ /
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/util/bhash.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/util/bhash.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/util/bhash.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -107,7 +107,7 @@ build CMakeFiles/stonsynth.dir/util/bhash.c.o: C_COMPILER__stonsynth_unscanned_ 
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/shell/ui.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/shell/ui.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/shell/ui.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -116,7 +116,7 @@ build CMakeFiles/stonsynth.dir/shell/ui.c.o: C_COMPILER__stonsynth_unscanned_ /U
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/shell/vars.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/shell/vars.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/shell/vars.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -125,7 +125,7 @@ build CMakeFiles/stonsynth.dir/shell/vars.c.o: C_COMPILER__stonsynth_unscanned_ 
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/emulc/ecterm.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/emulc/ecterm.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/emulc/ecterm.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -134,7 +134,7 @@ build CMakeFiles/stonsynth.dir/emulc/ecterm.c.o: C_COMPILER__stonsynth_unscanned
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/emulc/emulc.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/emulc/emulc.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/emulc/emulc.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -143,7 +143,7 @@ build CMakeFiles/stonsynth.dir/emulc/emulc.c.o: C_COMPILER__stonsynth_unscanned_
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/emulc/vtime.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/emulc/vtime.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/emulc/vtime.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -152,7 +152,7 @@ build CMakeFiles/stonsynth.dir/emulc/vtime.c.o: C_COMPILER__stonsynth_unscanned_
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/emulc/ec_keys.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/emulc/ec_keys.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/emulc/ec_keys.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -161,7 +161,7 @@ build CMakeFiles/stonsynth.dir/emulc/ec_keys.c.o: C_COMPILER__stonsynth_unscanne
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/emulc/ec_util.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/emulc/ec_util.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/emulc/ec_util.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -170,7 +170,7 @@ build CMakeFiles/stonsynth.dir/emulc/ec_util.c.o: C_COMPILER__stonsynth_unscanne
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/emulc/fifo.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/emulc/fifo.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/emulc/fifo.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -179,7 +179,7 @@ build CMakeFiles/stonsynth.dir/emulc/fifo.c.o: C_COMPILER__stonsynth_unscanned_ 
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/emulc/rline.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/emulc/rline.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/emulc/rline.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -188,7 +188,7 @@ build CMakeFiles/stonsynth.dir/emulc/rline.c.o: C_COMPILER__stonsynth_unscanned_
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/acia.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/acia.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/acia.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -197,7 +197,7 @@ build CMakeFiles/stonsynth.dir/machine/acia.c.o: C_COMPILER__stonsynth_unscanned
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/boss.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/boss.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/boss.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -206,7 +206,7 @@ build CMakeFiles/stonsynth.dir/machine/boss.c.o: C_COMPILER__stonsynth_unscanned
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/mem.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/mem.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/mem.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -215,7 +215,7 @@ build CMakeFiles/stonsynth.dir/machine/mem.c.o: C_COMPILER__stonsynth_unscanned_
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/audio.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/audio.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/audio.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -224,7 +224,7 @@ build CMakeFiles/stonsynth.dir/machine/audio.c.o: C_COMPILER__stonsynth_unscanne
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/hdc.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/hdc.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/hdc.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -233,7 +233,7 @@ build CMakeFiles/stonsynth.dir/machine/hdc.c.o: C_COMPILER__stonsynth_unscanned_
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/mfp.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/mfp.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/mfp.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -242,7 +242,7 @@ build CMakeFiles/stonsynth.dir/machine/mfp.c.o: C_COMPILER__stonsynth_unscanned_
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/ocr.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/ocr.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/ocr.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -251,7 +251,7 @@ build CMakeFiles/stonsynth.dir/machine/ocr.c.o: C_COMPILER__stonsynth_unscanned_
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/syscalls.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/syscalls.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/syscalls.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -260,7 +260,7 @@ build CMakeFiles/stonsynth.dir/machine/syscalls.c.o: C_COMPILER__stonsynth_unsca
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/biosdisk.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/biosdisk.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/biosdisk.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -269,7 +269,7 @@ build CMakeFiles/stonsynth.dir/machine/biosdisk.c.o: C_COMPILER__stonsynth_unsca
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/fdc.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/fdc.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/fdc.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -278,7 +278,7 @@ build CMakeFiles/stonsynth.dir/machine/fdc.c.o: C_COMPILER__stonsynth_unscanned_
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/ikbd.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/ikbd.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/ikbd.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -287,7 +287,7 @@ build CMakeFiles/stonsynth.dir/machine/ikbd.c.o: C_COMPILER__stonsynth_unscanned
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/main.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/main.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/main.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -296,7 +296,7 @@ build CMakeFiles/stonsynth.dir/machine/main.c.o: C_COMPILER__stonsynth_unscanned
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/midi.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/midi.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/midi.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -305,7 +305,7 @@ build CMakeFiles/stonsynth.dir/machine/midi.c.o: C_COMPILER__stonsynth_unscanned
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/profile.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/profile.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/profile.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -314,7 +314,7 @@ build CMakeFiles/stonsynth.dir/machine/profile.c.o: C_COMPILER__stonsynth_unscan
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/blitter.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/blitter.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/blitter.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -323,7 +323,7 @@ build CMakeFiles/stonsynth.dir/machine/blitter.c.o: C_COMPILER__stonsynth_unscan
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/gemdos.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/gemdos.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/gemdos.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -332,7 +332,7 @@ build CMakeFiles/stonsynth.dir/machine/gemdos.c.o: C_COMPILER__stonsynth_unscann
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/io.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/io.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/io.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -341,7 +341,7 @@ build CMakeFiles/stonsynth.dir/machine/io.c.o: C_COMPILER__stonsynth_unscanned_ 
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/memarray.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/memarray.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/memarray.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -350,7 +350,7 @@ build CMakeFiles/stonsynth.dir/machine/memarray.c.o: C_COMPILER__stonsynth_unsca
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/native.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/native.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/native.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -359,7 +359,7 @@ build CMakeFiles/stonsynth.dir/machine/native.c.o: C_COMPILER__stonsynth_unscann
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/stkbd.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/stkbd.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/stkbd.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -368,7 +368,7 @@ build CMakeFiles/stonsynth.dir/machine/stkbd.c.o: C_COMPILER__stonsynth_unscanne
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/usart.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/usart.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/usart.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -377,7 +377,7 @@ build CMakeFiles/stonsynth.dir/machine/usart.c.o: C_COMPILER__stonsynth_unscanne
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/nf.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/nf.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/nf.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -386,7 +386,7 @@ build CMakeFiles/stonsynth.dir/machine/nf.c.o: C_COMPILER__stonsynth_unscanned_ 
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/machine/nfglue.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/machine/nfglue.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/machine/nfglue.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -395,7 +395,7 @@ build CMakeFiles/stonsynth.dir/machine/nfglue.c.o: C_COMPILER__stonsynth_unscann
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/stonxcpu/cpu.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/stonxcpu/cpu.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/stonxcpu/cpu.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -404,7 +404,7 @@ build CMakeFiles/stonsynth.dir/stonxcpu/cpu.c.o: C_COMPILER__stonsynth_unscanned
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/stonxcpu/cpubis.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/stonxcpu/cpubis.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/stonxcpu/cpubis.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -413,7 +413,7 @@ build CMakeFiles/stonsynth.dir/stonxcpu/cpubis.c.o: C_COMPILER__stonsynth_unscan
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/stonxcpu/iotab.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/stonxcpu/iotab.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/stonxcpu/iotab.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -422,7 +422,7 @@ build CMakeFiles/stonsynth.dir/stonxcpu/iotab.c.o: C_COMPILER__stonsynth_unscann
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/gen/code0000.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/build/gen/code0000.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/gen/code0000.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer -Wno-unused
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -431,7 +431,7 @@ build CMakeFiles/stonsynth.dir/gen/code0000.c.o: C_COMPILER__stonsynth_unscanned
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/gen/code0300.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/build/gen/code0300.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/gen/code0300.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer -Wno-unused
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -440,7 +440,7 @@ build CMakeFiles/stonsynth.dir/gen/code0300.c.o: C_COMPILER__stonsynth_unscanned
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/gen/code0600.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/build/gen/code0600.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/gen/code0600.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer -Wno-unused
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -449,7 +449,7 @@ build CMakeFiles/stonsynth.dir/gen/code0600.c.o: C_COMPILER__stonsynth_unscanned
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/gen/code0900.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/build/gen/code0900.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/gen/code0900.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer -Wno-unused
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -458,7 +458,7 @@ build CMakeFiles/stonsynth.dir/gen/code0900.c.o: C_COMPILER__stonsynth_unscanned
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/gen/code1200.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/build/gen/code1200.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/gen/code1200.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer -Wno-unused
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -467,7 +467,7 @@ build CMakeFiles/stonsynth.dir/gen/code1200.c.o: C_COMPILER__stonsynth_unscanned
   TARGET_SUPPORT_DIR = CMakeFiles/stonsynth.dir
 
 build CMakeFiles/stonsynth.dir/gen/code1500.c.o: C_COMPILER__stonsynth_unscanned_ /Users/jerome/STonSynth/build/gen/code1500.c || cmake_object_order_depends_target_stonsynth
-  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
+  DEFINES = -DIS_BIG_ENDIAN=0 -DSTATFS_USE_STATVFS -DSTONCDIR=\"/usr/local/share/stonc\" -DSTONSYNTH_HAS_AT2150=1 -DSTONSYNTH_HAS_COREMIDI=1 -DSTONSYNTH_HAS_SDL2=1
   DEP_FILE = CMakeFiles/stonsynth.dir/gen/code1500.c.o.d
   FLAGS = -std=gnu99 -arch arm64 -Wall -Wextra -O3 -fcommon -funroll-loops -fomit-frame-pointer -Wno-unused
   INCLUDES = -I/Users/jerome/STonSynth/include -I/Users/jerome/STonSynth/build/gen -I/Users/jerome/STonSynth/util -I/Users/jerome/STonSynth/shell -I/Users/jerome/STonSynth/emulc -I/Users/jerome/STonSynth/machine -I/Users/jerome/STonSynth/stonxcpu -F/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -isystem /opt/local/include/SDL2
@@ -483,10 +483,10 @@ build CMakeFiles/stonsynth.dir/gen/code1500.c.o: C_COMPILER__stonsynth_unscanned
 #############################################
 # Link the executable stonsynth
 
-build stonsynth: C_EXECUTABLE_LINKER__stonsynth_ CMakeFiles/stonsynth.dir/util/utils.c.o CMakeFiles/stonsynth.dir/util/hash.c.o CMakeFiles/stonsynth.dir/util/bhash.c.o CMakeFiles/stonsynth.dir/shell/ui.c.o CMakeFiles/stonsynth.dir/shell/vars.c.o CMakeFiles/stonsynth.dir/emulc/ecterm.c.o CMakeFiles/stonsynth.dir/emulc/emulc.c.o CMakeFiles/stonsynth.dir/emulc/vtime.c.o CMakeFiles/stonsynth.dir/emulc/ec_keys.c.o CMakeFiles/stonsynth.dir/emulc/ec_util.c.o CMakeFiles/stonsynth.dir/emulc/fifo.c.o CMakeFiles/stonsynth.dir/emulc/rline.c.o CMakeFiles/stonsynth.dir/machine/acia.c.o CMakeFiles/stonsynth.dir/machine/boss.c.o CMakeFiles/stonsynth.dir/machine/mem.c.o CMakeFiles/stonsynth.dir/machine/audio.c.o CMakeFiles/stonsynth.dir/machine/hdc.c.o CMakeFiles/stonsynth.dir/machine/mfp.c.o CMakeFiles/stonsynth.dir/machine/ocr.c.o CMakeFiles/stonsynth.dir/machine/syscalls.c.o CMakeFiles/stonsynth.dir/machine/biosdisk.c.o CMakeFiles/stonsynth.dir/machine/fdc.c.o CMakeFiles/stonsynth.dir/machine/ikbd.c.o CMakeFiles/stonsynth.dir/machine/main.c.o CMakeFiles/stonsynth.dir/machine/midi.c.o CMakeFiles/stonsynth.dir/machine/profile.c.o CMakeFiles/stonsynth.dir/machine/blitter.c.o CMakeFiles/stonsynth.dir/machine/gemdos.c.o CMakeFiles/stonsynth.dir/machine/io.c.o CMakeFiles/stonsynth.dir/machine/memarray.c.o CMakeFiles/stonsynth.dir/machine/native.c.o CMakeFiles/stonsynth.dir/machine/stkbd.c.o CMakeFiles/stonsynth.dir/machine/usart.c.o CMakeFiles/stonsynth.dir/machine/nf.c.o CMakeFiles/stonsynth.dir/machine/nfglue.c.o CMakeFiles/stonsynth.dir/stonxcpu/cpu.c.o CMakeFiles/stonsynth.dir/stonxcpu/cpubis.c.o CMakeFiles/stonsynth.dir/stonxcpu/iotab.c.o CMakeFiles/stonsynth.dir/gen/code0000.c.o CMakeFiles/stonsynth.dir/gen/code0300.c.o CMakeFiles/stonsynth.dir/gen/code0600.c.o CMakeFiles/stonsynth.dir/gen/code0900.c.o CMakeFiles/stonsynth.dir/gen/code1200.c.o CMakeFiles/stonsynth.dir/gen/code1500.c.o | /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/lib/libcurses.tbd /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/lib/libform.tbd /opt/local/lib/libSDL2.dylib || bin/gen
+build stonsynth: C_EXECUTABLE_LINKER__stonsynth_ CMakeFiles/stonsynth.dir/util/utils.c.o CMakeFiles/stonsynth.dir/util/hash.c.o CMakeFiles/stonsynth.dir/util/bhash.c.o CMakeFiles/stonsynth.dir/shell/ui.c.o CMakeFiles/stonsynth.dir/shell/vars.c.o CMakeFiles/stonsynth.dir/emulc/ecterm.c.o CMakeFiles/stonsynth.dir/emulc/emulc.c.o CMakeFiles/stonsynth.dir/emulc/vtime.c.o CMakeFiles/stonsynth.dir/emulc/ec_keys.c.o CMakeFiles/stonsynth.dir/emulc/ec_util.c.o CMakeFiles/stonsynth.dir/emulc/fifo.c.o CMakeFiles/stonsynth.dir/emulc/rline.c.o CMakeFiles/stonsynth.dir/machine/acia.c.o CMakeFiles/stonsynth.dir/machine/boss.c.o CMakeFiles/stonsynth.dir/machine/mem.c.o CMakeFiles/stonsynth.dir/machine/audio.c.o CMakeFiles/stonsynth.dir/machine/hdc.c.o CMakeFiles/stonsynth.dir/machine/mfp.c.o CMakeFiles/stonsynth.dir/machine/ocr.c.o CMakeFiles/stonsynth.dir/machine/syscalls.c.o CMakeFiles/stonsynth.dir/machine/biosdisk.c.o CMakeFiles/stonsynth.dir/machine/fdc.c.o CMakeFiles/stonsynth.dir/machine/ikbd.c.o CMakeFiles/stonsynth.dir/machine/main.c.o CMakeFiles/stonsynth.dir/machine/midi.c.o CMakeFiles/stonsynth.dir/machine/profile.c.o CMakeFiles/stonsynth.dir/machine/blitter.c.o CMakeFiles/stonsynth.dir/machine/gemdos.c.o CMakeFiles/stonsynth.dir/machine/io.c.o CMakeFiles/stonsynth.dir/machine/memarray.c.o CMakeFiles/stonsynth.dir/machine/native.c.o CMakeFiles/stonsynth.dir/machine/stkbd.c.o CMakeFiles/stonsynth.dir/machine/usart.c.o CMakeFiles/stonsynth.dir/machine/nf.c.o CMakeFiles/stonsynth.dir/machine/nfglue.c.o CMakeFiles/stonsynth.dir/stonxcpu/cpu.c.o CMakeFiles/stonsynth.dir/stonxcpu/cpubis.c.o CMakeFiles/stonsynth.dir/stonxcpu/iotab.c.o CMakeFiles/stonsynth.dir/gen/code0000.c.o CMakeFiles/stonsynth.dir/gen/code0300.c.o CMakeFiles/stonsynth.dir/gen/code0600.c.o CMakeFiles/stonsynth.dir/gen/code0900.c.o CMakeFiles/stonsynth.dir/gen/code1200.c.o CMakeFiles/stonsynth.dir/gen/code1500.c.o | /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/lib/libm.tbd /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/lib/libcurses.tbd /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/lib/libform.tbd /opt/local/lib/libSDL2.dylib || bin/gen
   FLAGS = -arch arm64
   LINK_FLAGS = -Wl,-search_paths_first -Wl,-headerpad_max_install_names
-  LINK_LIBRARIES = -Wl,-rpath,/opt/local/lib  /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/lib/libcurses.tbd  /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/lib/libform.tbd  /opt/local/lib/libSDL2.dylib  -framework CoreMIDI  -framework CoreFoundation
+  LINK_LIBRARIES = -Wl,-rpath,/opt/local/lib  /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/lib/libm.tbd  /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/lib/libcurses.tbd  /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/lib/libform.tbd  /opt/local/lib/libSDL2.dylib  -framework CoreMIDI  -framework CoreFoundation
   LINK_PATH = -L/opt/local/lib
   OBJECT_DIR = CMakeFiles/stonsynth.dir
   POST_BUILD = :

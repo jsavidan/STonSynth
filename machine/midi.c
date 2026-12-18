@@ -56,7 +56,6 @@ void midi_push_byte(uint8_t byte)
         midi_state.head = next;
     }
     pthread_mutex_unlock(&midi_state.lock);
-    ec_stderr("[MIDI PUSH] 0x%02x (acia=%p)\n", byte, (void *)midi_acia);
 
     if (midi_acia != NULL) {
         acia_notify_input((void *)midi_acia);

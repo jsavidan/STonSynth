@@ -4,7 +4,8 @@ project(STonSynth C)
 set(CMAKE_C_STANDARD 99) # Plus souple que -ansi pour les compilateurs modernes
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-option(STONSYNTH_ENABLE_AUDIO "Enable SDL2 audio output backend" OFF)
+option(STONSYNTH_ENABLE_AUDIO "Enable SDL2 audio output backend" ON)
+option(STONSYNTH_ENABLE_AT2150 "Enable AT2150A shared resonant SVF filter extension" ON)
 
 # Outils nécessaires à la génération de code
 find_program(M4_EXECUTABLE m4 REQUIRED)
@@ -184,22 +185,35 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     set_source_files_properties(${GEN_C_FILES} PROPERTIES COMPILE_OPTIONS "-Wno-unused")
 endif()
 
+# Bibliothèque mathématique (Linux / macOS / toolchains non-MSVC)
+if(NOT MSVC)
+    find_library(LIBM_LIBRARY m)
+    if(LIBM_LIBRARY)
+        target_link_libraries(stonsynth PRIVATE ${LIBM_LIBRARY})
+    endif()
+endif()
+
 # 5. Dépendance terminal (ncurses)
 find_package(Curses REQUIRED)
 target_include_directories(stonsynth PRIVATE ${CURSES_INCLUDE_DIRS})
 target_link_libraries(stonsynth PRIVATE ${CURSES_LIBRARIES})
 
-# 6. Emplacement prêt pour la future sortie audio SDL2
+# 6. Extension AT2150A
+if(STONSYNTH_ENABLE_AT2150)
+    target_compile_definitions(stonsynth PRIVATE STONSYNTH_HAS_AT2150=1)
+endif()
+
+# 7. Sortie audio SDL2
 if(STONSYNTH_ENABLE_AUDIO)
     find_package(SDL2 REQUIRED)
     target_compile_definitions(stonsynth PRIVATE STONSYNTH_HAS_SDL2=1)
     target_link_libraries(stonsynth PRIVATE SDL2::SDL2)
 endif()
-# 7. Support CoreMIDI natif sur macOS
+
+# 8. Support CoreMIDI natif sur macOS
 if(APPLE)
     find_library(COREMIDI_FRAMEWORK CoreMIDI REQUIRED)
     find_library(COREFOUNDATION_FRAMEWORK CoreFoundation REQUIRED)
     target_compile_definitions(stonsynth PRIVATE STONSYNTH_HAS_COREMIDI=1)
     target_link_libraries(stonsynth PRIVATE ${COREMIDI_FRAMEWORK} ${COREFOUNDATION_FRAMEWORK})
 endif()
-
