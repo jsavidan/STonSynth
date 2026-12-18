@@ -215,5 +215,7 @@ if(APPLE)
     find_library(COREMIDI_FRAMEWORK CoreMIDI REQUIRED)
     find_library(COREFOUNDATION_FRAMEWORK CoreFoundation REQUIRED)
     target_compile_definitions(stonsynth PRIVATE STONSYNTH_HAS_COREMIDI=1)
+    target_sources(stonsynth PRIVATE machine/midi_coremidi.c)
     target_link_libraries(stonsynth PRIVATE ${COREMIDI_FRAMEWORK} ${COREFOUNDATION_FRAMEWORK})
 endif()
+

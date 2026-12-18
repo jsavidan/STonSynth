@@ -24,6 +24,10 @@
 
 #include "at2150.h"
  
+#if defined(STONSYNTH_HAS_COREMIDI) && STONSYNTH_HAS_COREMIDI
+#include "at2150_midi.h"
+#endif
+
 
 extern void midi_send_note_on(unsigned char channel, unsigned char note, unsigned char velocity);
 extern void midi_send_note_off(unsigned char channel, unsigned char note, unsigned char velocity);
@@ -450,6 +454,37 @@ void ui_do_command(char *p)
   } else if(!strcmp(w, "at2150test")) {
     ec_stderr("Playing AT2150A SVF sweep test...\n");
     at2150_audio_test();
+#if defined(STONSYNTH_HAS_COREMIDI) && STONSYNTH_HAS_COREMIDI
+  } else if(!strcmp(w, "midi")) {
+    if(ui_argc < 2) {
+      ec_stderr("usage: midi list | midi open <index> | midi close\n");
+      return;
+    }
+    if(!strcmp(ui_argv[1], "list")) {
+      int n = at2150_midi_count();
+      if(n <= 0) {
+        ec_stderr("No CoreMIDI sources found\n");
+        return;
+      }
+      for(int i = 0; i < n; i++) {
+        const char *name = at2150_midi_name(i);
+        ec_stderr("  [%d] %s\n", i, name ? name : "?");
+      }
+    } else if(!strcmp(ui_argv[1], "open")) {
+      int idx = (ui_argc >= 3) ? atoi(ui_argv[2]) : 0;
+      if(at2150_midi_open_source(idx) != 0) {
+        ec_stderr("error: failed to open MIDI source %d\n", idx);
+        return;
+      }
+      ec_stderr("Connected MIDI source [%d] (%s)\n", idx, at2150_midi_name(idx));
+    } else if(!strcmp(ui_argv[1], "close")) {
+      at2150_midi_close();
+      ec_stderr("Closed CoreMIDI input\n");
+    } else {
+      ec_stderr("usage: midi list | midi open <index> | midi close\n");
+    }
+#endif
+    
   } else if(!strcmp(w, "at2150")) {
     if(ui_argc < 2) {
       ec_stderr("usage: at2150 status | reset | bypass | on [lp|bp|hp] | off | cutoff <0..255> | res <0..15> | mode <lp|bp|hp>\n");
