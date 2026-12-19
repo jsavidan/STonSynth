@@ -28,6 +28,7 @@
 
 extern void midi_send_note_on(unsigned char channel, unsigned char note, unsigned char velocity);
 extern void midi_send_note_off(unsigned char channel, unsigned char note, unsigned char velocity);
+extern void midi_send_msg3(unsigned char status, unsigned char data1, unsigned char data2);
 
 
 extern char *readline(void);
@@ -475,7 +476,7 @@ void ui_do_command(char *p)
     
   } else if(!strcmp(w, "at2150")) {
     if(ui_argc < 2) {
-      ec_stderr("usage: at2150 status | reset | bypass | on [lp|bp|hp] | off | cutoff <0..255> | res <0..15> | mode <lp|bp|hp> | present on|off | pcm <file|off>\n");
+      ec_stderr("usage: at2150 status | reset | bypass | on [lp|bp|hp] | off | cutoff <0..127> | res <0..15> | vol <0..127> | mode <lp|bp|hp> | present on|off | pcm <file|off>\n");
       return;
     }
     if(!strcmp(ui_argv[1], "present")) {
@@ -499,16 +500,17 @@ void ui_do_command(char *p)
       uint16_t cutoff = at2150_read_w(0x06);
       uint16_t res    = at2150_read_w(0x08);
       uint16_t status = at2150_read_w(0x0A);
+      uint16_t vol    = at2150_read_w(0x0C);
       int mode = (ctrl >> 1) & 0x03;
       const char *mname = (mode == 0) ? "LP" : (mode == 1) ? "BP" : (mode == 2) ? "HP" : "RSV";
-      ec_stderr("AT2150A id=0x%02x rev=0x%02x en=%d active=%d mode=%s cutoff=%u res=%u\n",
-                id, rev, ctrl & 1, status & 1, mname, cutoff, res);
+      ec_stderr("AT2150A id=0x%02x rev=0x%02x en=%d active=%d mode=%s cutoff=%u res=%u vol=%u\n",
+                id, rev, ctrl & 1, status & 1, mname, cutoff, res, vol);
     } else if(!strcmp(ui_argv[1], "matrix")) {
       if(at2150_capture_ymtest_raw("ref_ym.raw", 0) != 0 ||
          at2150_capture_ymtest_raw("bypass_at2150.raw", 0) != 0 ||
-         at2150_capture_mode_raw("lp_at2150.raw", AT2150_MODE_LP, 140, 12) != 0 ||
-         at2150_capture_mode_raw("bp_at2150.raw", AT2150_MODE_BP, 140, 12) != 0 ||
-         at2150_capture_mode_raw("hp_at2150.raw", AT2150_MODE_HP, 140, 12) != 0) {
+         at2150_capture_mode_raw("lp_at2150.raw", AT2150_MODE_LP, 70, 12, 64) != 0 ||
+         at2150_capture_mode_raw("bp_at2150.raw", AT2150_MODE_BP, 70, 12, 64) != 0 ||
+         at2150_capture_mode_raw("hp_at2150.raw", AT2150_MODE_HP, 70, 12, 64) != 0) {
         ec_stderr("error: failed to write AT2150 matrix dumps\n");
         return;
       }
@@ -554,11 +556,12 @@ void ui_do_command(char *p)
         uint16_t cut = at2150_read_w(0x06);
         int m = (c >> 1) & 0x03;
         const char *mn = (m == 0) ? "LP" : (m == 1) ? "BP" : (m == 2) ? "HP" : "RSV";
-        ec_stderr("AT2150A filter enabled: mode=%s cutoff=%u res=%u\n",
-                  mn, (unsigned)cut, (unsigned)at2150_read_w(0x08));
+        ec_stderr("AT2150A filter enabled: mode=%s cutoff=%u res=%u vol=%u\n",
+                  mn, (unsigned)cut, (unsigned)at2150_read_w(0x08),
+                  (unsigned)at2150_read_w(0x0C));
         if (cut == 0) {
           ec_stderr("warning: cutoff=0 = 40 Hz, quasi-silence en LP — "
-                    "utilisez « at2150 cutoff <0..255> » ou le CC74\n");
+                    "utilisez « at2150 cutoff <0..127> » ou le CC74\n");
         }
       }
     } else if(!strcmp(ui_argv[1], "pcm")) {
@@ -585,12 +588,12 @@ void ui_do_command(char *p)
       ec_stderr("AT2150A mode set to %s.\n", ui_argv[2]);
     } else if(!strcmp(ui_argv[1], "cutoff")) {
       if(ui_argc < 3) {
-        ec_stderr("usage: at2150 cutoff <0..255>\n");
+        ec_stderr("usage: at2150 cutoff <0..127>\n");
         return;
       }
       int val = atoi(ui_argv[2]);
       if(val < 0) val = 0;
-      if(val > 255) val = 255;
+      if(val > 127) val = 127;
       at2150_write_w(0x06, (uint16_t)val);
       ec_stderr("AT2150A cutoff=%d\n", val);
     } else if(!strcmp(ui_argv[1], "res")) {
@@ -603,6 +606,16 @@ void ui_do_command(char *p)
       if(val > 15) val = 15;
       at2150_write_w(0x08, (uint16_t)val);
       ec_stderr("AT2150A resonance=%d\n", val);
+    } else if(!strcmp(ui_argv[1], "vol") || !strcmp(ui_argv[1], "volume")) {
+      if(ui_argc < 3) {
+        ec_stderr("usage: at2150 vol <0..127>  (64=unity, 0=silence, 127≈+6dB)\n");
+        return;
+      }
+      int val = atoi(ui_argv[2]);
+      if(val < 0) val = 0;
+      if(val > 127) val = 127;
+      at2150_write_w(0x0C, (uint16_t)val);
+      ec_stderr("AT2150A volume=%d (gain=%.3f)\n", val, (double)val / 64.0);
     } else {
       ec_stderr("unknown at2150 subcommand: %s\n", ui_argv[1]);
     }
@@ -626,6 +639,18 @@ void ui_do_command(char *p)
     } else {
       ec_stderr("usage: midinote on|off <note 0..127> [vel 0..127] [ch 1..16]\n");
     }
+  } else if(!strcmp(w, "midicc")) {
+    if(ui_argc < 3) {
+      ec_stderr("usage: midicc <cc 0..127> <value 0..127> [ch 1..16]\n");
+      return;
+    }
+    int cc  = atoi(ui_argv[1]) & 0x7F;
+    int val = atoi(ui_argv[2]) & 0x7F;
+    int ch  = (ui_argc >= 4) ? ((atoi(ui_argv[3]) - 1) & 0x0F) : 0;
+    midi_send_msg3((unsigned char)(0xB0 | ch), (unsigned char)cc, (unsigned char)val);
+    ec_stderr("MIDI CC: ch=%d cc=%d val=%d\n", ch + 1, cc, val);
+  } else if(!strcmp(w, "ymdump")) {
+    ym_dump_state();
   } else if(!strcmp(w, "set")) {
     if(ui_argc != 3) {
       ec_stderr("usage: set <variable> <value>\n");

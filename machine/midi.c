@@ -9,6 +9,11 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <pthread.h>
+#include <time.h>
+#ifndef _WIN32
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 #ifdef STONSYNTH_HAS_COREMIDI
 #include <CoreMIDI/CoreMIDI.h>
@@ -22,6 +27,8 @@
 #include "emulc.h"
 
 extern Acia midi_acia;
+
+static void init_midi_fifo_from_env(void);
 
 /* Thread-safe ring buffer for incoming MIDI bytes (CoreMIDI thread -> 68000 ACIA thread) */
 #define MIDI_BUF_SIZE 1024
@@ -209,9 +216,62 @@ void init_midi(void)
     midi_state.tail = 0;
     midi_state.initialized = 1;
 
-
+    init_midi_fifo_from_env();
 
 #ifdef STONSYNTH_HAS_COREMIDI
     coremidi_init();
+#endif
+}
+
+/* ---------------------------------------------------------------------------
+ * Test harness: raw MIDI byte injection through a named pipe (FIFO).
+ *
+ * If the environment variable STONSYNTH_MIDI_FIFO names a FIFO, a detached
+ * thread reads raw MIDI bytes from it and pushes them into the ring buffer
+ * (same path as CoreMIDI input). This lets automated tests drive the
+ * emulated 68000 program without the interactive console, whose input is
+ * only polled in bursts while the CPU runs (vtime pacing).
+ *
+ * The thread re-opens the FIFO after each EOF so a test can close and
+ * reopen its writer end between phases.
+ * ------------------------------------------------------------------------- */
+#ifndef _WIN32
+static void *midi_fifo_thread(void *arg)
+{
+    const char *path = (const char *)arg;
+    uint8_t buf[256];
+
+    for (;;) {
+        int fd = open(path, O_RDONLY);
+        if (fd < 0) {
+            /* FIFO absente : on réessaie doucement plutôt que de mourir. */
+            struct timespec ts = { 0, 100000000L };
+            nanosleep(&ts, NULL);
+            continue;
+        }
+        for (;;) {
+            ssize_t n = read(fd, buf, sizeof(buf));
+            if (n <= 0)
+                break;              /* EOF : le writer a fermé, on rouvre */
+            for (ssize_t i = 0; i < n; i++)
+                midi_push_byte(buf[i]);
+        }
+        close(fd);
+    }
+    return NULL;
+}
+#endif
+
+static void init_midi_fifo_from_env(void)
+{
+#ifndef _WIN32
+    const char *path = getenv("STONSYNTH_MIDI_FIFO");
+    if (path == NULL || path[0] == '\0')
+        return;
+    pthread_t th;
+    if (pthread_create(&th, NULL, midi_fifo_thread, (void *)path) == 0)
+        pthread_detach(th);
+    else
+        fprintf(stderr, "STonSynth MIDI: cannot start FIFO thread\n");
 #endif
 }

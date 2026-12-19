@@ -42,6 +42,7 @@ typedef struct {
     uint8_t ctrl;
     uint8_t cutoff;
     uint8_t resonance;
+    uint8_t volume;
 
     /* Previous EN state to detect 0->1 transition */
     uint8_t prev_en;
@@ -61,10 +62,11 @@ int at2150_present = 1;
 
 #ifdef STONSYNTH_HAS_SDL2
 
-/* Precomputed LUTs in Q1.23 (no trig/div in realtime audio callback) */
-static int32_t svf_lut_a1[256][16];
-static int32_t svf_lut_a2[256][16];
-static int32_t svf_lut_a3[256][16];
+/* Precomputed LUTs in Q1.23 (no trig/div in realtime audio callback).
+ * CUTOFF is 7-bit (0..127) per AT2150A spec rev 0.1 section 5.2. */
+static int32_t svf_lut_a1[128][16];
+static int32_t svf_lut_a2[128][16];
+static int32_t svf_lut_a3[128][16];
 static int32_t svf_lut_k[16];
 static int     svf_luts_ready = 0;
 
@@ -95,8 +97,9 @@ static void at2150_init_luts(void)
         double k = 1.0 / Q;
         svf_lut_k[r] = clamp_q23((int64_t)llround(k * (double)Q23_ONE));
 
-        for (int c = 0; c < 256; c++) {
-            double fc = 40.0 * pow(ratio, (double)c / 255.0);
+        for (int c = 0; c < 128; c++) {
+            /* Spec 5.2: fc(c) = 40 * (12000/40)^(c/127), c in [0,127] */
+            double fc = 40.0 * pow(ratio, (double)c / 127.0);
             double g  = tan((M_PI * fc) / fs);
             double a1 = 1.0 / (1.0 + g * (g + k));
             double a2 = g * a1;
@@ -114,14 +117,19 @@ static void at2150_init_luts(void)
 static inline int16_t at2150_process_sample(int16_t ym_sample,
                                             uint8_t mode,
                                             uint8_t cutoff,
-                                            uint8_t resonance)
+                                            uint8_t resonance,
+                                            uint8_t volume)
 {
     int32_t x = ((int32_t)ym_sample) << 7;
 
-    int32_t a1 = svf_lut_a1[cutoff][resonance];
-    int32_t a2 = svf_lut_a2[cutoff][resonance];
-    int32_t a3 = svf_lut_a3[cutoff][resonance];
-    int32_t k  = svf_lut_k[resonance];
+    /* Bound cutoff to valid LUT range (0..127) for safety */
+    uint8_t c = cutoff & 0x7f;
+    uint8_t r = resonance & 0x0f;
+
+    int32_t a1 = svf_lut_a1[c][r];
+    int32_t a2 = svf_lut_a2[c][r];
+    int32_t a3 = svf_lut_a3[c][r];
+    int32_t k  = svf_lut_k[r];
 
     int32_t ic1eq = at2150_state.ic1eq;
     int32_t ic2eq = at2150_state.ic2eq;
@@ -149,6 +157,14 @@ static inline int16_t at2150_process_sample(int16_t ym_sample,
             break;
     }
 
+    /* Spec 4.10: makeup gain post-filtre, gain(v) = v/64.
+     * En Q1.23: gain_q23 = v << 17 (64 << 17 = Q23_ONE = gain unitaire).
+     * Appliqué sur le chemin filtré uniquement ; arrondi vers zéro via
+     * mul_q23, puis saturation de sortie (spec 5.6). Saturation nominale
+     * à forte résonance + fort volume : comportement attendu, non corrigé. */
+    int32_t gain_q23 = ((int32_t)(volume & 0x7f)) << 17;
+    y = mul_q23(y, gain_q23);
+
     int32_t out = y >> 7;
     if (out > 32767) out = 32767;
     if (out < -32768) out = -32768;
@@ -161,11 +177,12 @@ static inline int16_t at2150_process_sample(int16_t ym_sample,
 void at2150_reset(void)
 {
     at2150_state.ctrl      = 0; /* EN = 0 (bypass), MODE = 0 (LP) */
-    /* cutoff=0 correspond à fc = 40 Hz (mapping fc = 40·300^(c/255)) :
+    /* cutoff=0 correspond à fc = 40 Hz (mapping fc = 40·300^(c/127)) :
      * un passe-bas y est quasi inaudible (-41 dB). Défaut audible dans
      * les 3 modes (LP -1,5 dB, BP/HP -10 dB sur une carrée 440 Hz). */
     at2150_state.cutoff    = AT2150_DEFAULT_CUTOFF;
     at2150_state.resonance = 0;
+    at2150_state.volume    = AT2150_DEFAULT_VOLUME; /* 64 = gain unitaire */
     at2150_state.prev_en   = 0;
     at2150_state.ic1eq     = 0;
     at2150_state.ic2eq     = 0;
@@ -357,6 +374,7 @@ static void ym_render_samples(int16_t *out, int samples)
         uint8_t en   = ctrl & AT2150_CTRL_EN_MASK;
 
         if (!en) {
+            /* Bypass strict : VOLUME ignoré, sortie bit-identique (spec 3.3, 4.10) */
             at2150_state.prev_en = 0;
             out[i] = ym_sample;
         } else {
@@ -365,10 +383,13 @@ static void ym_render_samples(int16_t *out, int samples)
                 at2150_state.ic2eq = 0;
                 at2150_state.prev_en = 1;
             }
+            /* Capture atomique du triplet (CUTOFF, RESONANCE, VOLUME)
+             * à la frontière d'échantillon (spec 5.8). */
             uint8_t mode   = (ctrl & AT2150_CTRL_MODE_MASK) >> AT2150_CTRL_MODE_SHIFT;
             uint8_t cutoff = at2150_state.cutoff;
             uint8_t res    = at2150_state.resonance;
-            out[i] = at2150_process_sample(ym_sample, mode, cutoff, res);
+            uint8_t vol    = at2150_state.volume;
+            out[i] = at2150_process_sample(ym_sample, mode, cutoff, res, vol);
         }
 
         if (at2150_pcm_dump) {
@@ -478,6 +499,7 @@ uint16_t at2150_read_w(uint32_t offset)
         case AT2150_REG_CUTOFF:    return (uint16_t)at2150_state.cutoff;
         case AT2150_REG_RESONANCE: return (uint16_t)(at2150_state.resonance & 0x0f);
         case AT2150_REG_STATUS:    return (uint16_t)(at2150_state.ctrl & AT2150_CTRL_EN_MASK);
+        case AT2150_REG_VOLUME:    return (uint16_t)at2150_state.volume;
         default:                   return 0x0000;
     }
 }
@@ -498,10 +520,17 @@ void at2150_write_w(uint32_t offset, uint16_t val)
             at2150_state.ctrl = low & 0x07;
             break;
         case AT2150_REG_CUTOFF:
-            at2150_state.cutoff = low;
+            /* Spec 5.2: 0..127 accepted; 128..255 ignored (no wrap, no clamp) */
+            if (low <= AT2150_CUTOFF_MAX)
+                at2150_state.cutoff = low;
             break;
         case AT2150_REG_RESONANCE:
             at2150_state.resonance = low & 0x0f;
+            break;
+        case AT2150_REG_VOLUME:
+            /* Spec 4.10: 0..127 accepted; 128..255 ignored (registre inchangé) */
+            if (low <= AT2150_VOLUME_MAX)
+                at2150_state.volume = low;
             break;
         case AT2150_REG_ID:
         case AT2150_REG_REV:
@@ -568,6 +597,40 @@ B LOAD_B_ff8803(void) { return (B) 0xff; }
 void STORE_B_ff8800(B v) { YM_select = v; } /* raw value; YM2149 decodes 4 bits on use */
 void STORE_B_ff8801(B v) { UNUSED(v); }
 
+/* ---------------------------------------------------------------------------
+ * Test harness: trace of every write to the PSG ports ($FF8800/$FF8802).
+ *
+ * If the environment variable STONSYNTH_YM_TRACE names a file, each data
+ * write ($FF8802) appends one line "W <select> <value>" to it (select is
+ * the raw $FF8800 value; YM2149 registers are 0..15, AT2150A extension
+ * registers are 16..23). The file is fflush()ed after each line so a test
+ * can read it while the emulator keeps running. This gives automated tests
+ * a complete, ordered record of the register writes made by the emulated
+ * 68000 program, without the interactive console.
+ * ------------------------------------------------------------------------- */
+static FILE *ym_trace_file(void)
+{
+    static FILE *f = NULL;
+    static int tried = 0;
+    if (!tried) {
+        const char *path;
+        tried = 1;
+        path = getenv("STONSYNTH_YM_TRACE");
+        if (path != NULL && path[0] != '\0')
+            f = fopen(path, "w");
+    }
+    return f;
+}
+
+static void ym_trace_write(unsigned int sel, unsigned int val)
+{
+    FILE *f = ym_trace_file();
+    if (f != NULL) {
+        fprintf(f, "W %u %u\n", sel, val);
+        fflush(f);
+    }
+}
+
 static void ym_write_reg_unlocked(uint8_t reg, uint8_t val)
 {
     YM_select = reg & 15;
@@ -608,6 +671,8 @@ void STORE_B_ff8802(B v)
     }
 #endif
 
+    ym_trace_write((unsigned int)YM_select, (unsigned int)(uint8_t)v);
+
     if (at2150_reg_selected()) {
         /* cast through uint8_t: B is plain char (signed on some targets) */
         at2150_write_w((YM_select - AT2150_SELECT_BASE) * 2, (uint16_t)(uint8_t)v);
@@ -632,6 +697,21 @@ static void ym_write_reg(uint8_t reg, uint8_t val)
 {
     STORE_B_ff8800((B)reg);
     STORE_B_ff8802((B)val);
+}
+
+/* Dump des registres YM2149 ombrés pour les tests (commande shell ymdump).
+ * Une ligne unique, facile à parser : périodes 12 bits recombinées,
+ * volumes 5 bits, mixeur et bruit. */
+void ym_dump_state(void)
+{
+    unsigned int perA = ((Snd.YM_ChannelA.crsetune & 0x0f) << 8) | (Snd.YM_ChannelA.finetune & 0xff);
+    unsigned int perB = ((Snd.YM_ChannelB.crsetune & 0x0f) << 8) | (Snd.YM_ChannelB.finetune & 0xff);
+    unsigned int perC = ((Snd.YM_ChannelC.crsetune & 0x0f) << 8) | (Snd.YM_ChannelC.finetune & 0xff);
+    ec_stderr("YMDUMP A per=%u vol=%u B per=%u vol=%u C per=%u vol=%u mixer=%02X noise=%02X\n",
+              perA, Snd.YM_ChannelA.amplitude & 0x1f,
+              perB, Snd.YM_ChannelB.amplitude & 0x1f,
+              perC, Snd.YM_ChannelC.amplitude & 0x1f,
+              Snd.YM_MixerControl & 0xff, Snd.YM_NoiseControl & 0x1f);
 }
 
 void ym_audio_test(void)
@@ -695,7 +775,8 @@ void at2150_audio_test(void)
 int at2150_capture_mode_raw(const char *path,
                              uint8_t mode,
                              uint8_t cutoff,
-                             uint8_t resonance)
+                             uint8_t resonance,
+                             uint8_t volume)
 {
 #ifdef STONSYNTH_HAS_SDL2
     static const uint16_t notes[4] = { 478, 379, 319, 239 };
@@ -712,7 +793,8 @@ int at2150_capture_mode_raw(const char *path,
     at2150_reset();
 
     at2150_state.resonance = (uint8_t)(resonance & 0x0fu);
-    at2150_state.cutoff    = cutoff;
+    at2150_state.cutoff    = (uint8_t)(cutoff & 0x7fu);
+    at2150_state.volume    = (uint8_t)(volume & 0x7fu);
     at2150_state.ctrl      = (uint8_t)(AT2150_CTRL_EN_MASK |
                                        ((mode & 0x03u) << AT2150_CTRL_MODE_SHIFT));
 
@@ -768,6 +850,7 @@ int at2150_capture_mode_raw(const char *path,
     (void)mode;
     (void)cutoff;
     (void)resonance;
+    (void)volume;
     return -1;
 #endif
 }
@@ -781,7 +864,8 @@ int at2150_capture_ymtest_raw(const char *path, int enable_filter)
     FILE *f;
 
     if (enable_filter) {
-        return at2150_capture_mode_raw(path, AT2150_MODE_LP, 140, 12);
+        return at2150_capture_mode_raw(path, AT2150_MODE_LP, 70, 12,
+                                       AT2150_DEFAULT_VOLUME);
     }
 
     ym_audio_init_once();
