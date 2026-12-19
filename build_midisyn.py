@@ -127,11 +127,11 @@ class M68K:
         self.w(0x13fc); self.w(imm); self.l(addr)
     # --- YM2149 registers ---
     def ym_select(self, reg):
-        self.w(0x13fc); self.w(reg); self.l(0xffff8800) # MOVE.B #reg,$FFFF8800
+        self.w(0x13fc); self.w(reg); self.l(0x00ff8800) # MOVE.B #reg,$FF8800
     def ym_data(self, d=1):
-        self.w(0x13c0 | d); self.l(0xffff8802) # MOVE.B Dn,$FFFF8802
+        self.w(0x13c0 | d); self.l(0x00ff8802) # MOVE.B Dn,$FF8802
     def ym_data_imm(self, v):
-        self.w(0x13fc); self.w(v); self.l(0xffff8802) # MOVE.B #v,$FFFF8802
+        self.w(0x13fc); self.w(v); self.l(0x00ff8802) # MOVE.B #v,$FF8802
     def ym_write(self, reg, d=1): self.ym_select(reg); self.ym_data(d)
     def cconws(self, msg_label):
         """GEMDOS Cconws (9): lea msg(pc),a0; move.l a0,-(sp);
@@ -142,10 +142,11 @@ class M68K:
         self.w(0x4e41)                # trap #1 (GEMDOS)
         self.w(0x5c8f)                # addq.l #6,sp
     def cconout(self, ch):
-        """GEMDOS Cconout (5): move.w #ch,-(sp); move.w #5,-(sp);
-        trap #1; addq.l #6,sp"""
+        """GEMDOS Cconout (fonction 2 ; la fonction 5 est Cprnout
+        imprimante, qui bloque sans imprimante) : move.w #ch,-(sp);
+        move.w #2,-(sp); trap #1; addq.l #6,sp"""
         self.w(0x3f3c); self.w(ch)    # move.w #ch,-(sp)
-        self.w(0x3f3c); self.w(5)     # move.w #5,-(sp)
+        self.w(0x3f3c); self.w(2)     # move.w #2,-(sp) Cconout
         self.w(0x4e41)                # trap #1
         self.w(0x5c8f)                # addq.l #6,sp
     def string(self, label, text):
@@ -180,6 +181,18 @@ s = M68K()
 #   variables (PC-relative), see MIDISYN-UNISON-NOTES.md.
 s.label('start')
 
+# --- Passer en mode superviseur : sous un vrai GEMDOS (TOS reel, EmuTOS,
+#     Hatari), les acces aux registres materiel ($FF8xxx) en mode
+#     UTILISATEUR provoquent un bus error. Super(0) entre en mode
+#     superviseur en conservant la pile ; MIDISYN ne rend jamais la main
+#     (boucle de poll infinie), donc pas besoin de restaurer le mode.
+#     (Corrige le commentaire v3 qui affirmait a tort que le PSG/ACIA
+#     n'etaient pas proteges : ils le sont sous un vrai TOS.) ---
+s.w(0x42a7)              # clr.l -(sp)          ; Super(0)
+s.w(0x3f3c); s.w(0x20)   # move.w #$20,-(sp)   ; fonction GEMDOS Super
+s.w(0x4e41)              # trap #1 (GEMDOS)
+s.w(0x5c8f)              # addq.l #6,sp
+
 # --- Welcome message (GEMDOS Cconws, callable in user mode) ---
 s.cconws('msg_welcome')
 
@@ -190,7 +203,7 @@ s.ym_data_imm(0xa5)
 # Select "register 16": wraps to reg 0 on a YM2149, selects the AT2150A
 # ID register on an AT2150A.
 s.ym_select(16)
-s.w(0x1039); s.l(0xffff8800)       # move.b $ffff8800,d0 (read back)
+s.w(0x1039); s.l(0x00ff8800)       # move.b $ff8800,d0 (read back)
 s.cmpb(0x50, 0)                    # AT2150_ID_VALUE
 s.branch(0x6700, 'is_at2150')      # BEQ
 s.store_b_imm_pcrel(0,'chip_flag')  # chip flag: YM2149 (memoire, plus en d3)
@@ -204,7 +217,7 @@ s.store_b_imm_pcrel(1,'chip_flag')  # chip flag: AT2150A (memoire)
 # EN (CTRL) is left untouched: bypass until CC76 or shell "at2150 on".
 AT2150_DEFAULT_CUTOFF = 80        # ≈ 1,4 kHz (fc=40·300^(c/127)) ; 0 = 40 Hz → LP inaudible
 s.ym_select(19)                                    # AT2150 CUTOFF
-s.w(0x1239); s.l(0xffff8800)                       # move.b $ffff8800,d1 (read)
+s.w(0x1239); s.l(0x00ff8800)                       # move.b $ff8800,d1 (read)
 s.testb(1)                                         # tst.b d1
 s.branch(0x6600,'cutoff_ok')                       # bne: keep user value
 s.ym_select(19)
@@ -217,12 +230,12 @@ s.ym_select(0)
 s.ym_data_imm(0)
 
 # Configure MIDI 6850: master reset, then 8N1 at /16, RX IRQ disabled.
-s.w(0x13fc); s.w(0x03); s.l(0xfffffc04)
-s.w(0x13fc); s.w(0x15); s.l(0xfffffc04)
+s.w(0x13fc); s.w(0x03); s.l(0x00fffc04)
+s.w(0x13fc); s.w(0x15); s.l(0x00fffc04)
 s.movq(0,1)
 for idx in (8,9,10): s.ym_write(idx)   # mute all channel volumes
 s.ym_select(7)
-s.w(0x1239); s.l(0xffff8800)       # read YM mixer register
+s.w(0x1239); s.l(0x00ff8800)       # read YM mixer register
 # v6: enable tone A+B+C (bits 0-2 = 0), keep noise disabled (bits 3-5 = 1)
 # and port bits (6-7). v5 enabled tone A only ($3E); the unison feature
 # needs all three tone channels. Silence still comes from volume = 0,
@@ -232,10 +245,10 @@ s.ym_write(7)
 
 # ============================ MIDI parser (v5, unchanged) ============
 s.label('loop')
-s.w(0x1039); s.l(0xfffffc04)       # move.b $fffffc04,d0
+s.w(0x1039); s.l(0x00fffc04)       # move.b $fffc04,d0
 s.w(0x0800); s.w(0)               # btst #0,d0 (RX ready)
 s.branch(0x6700,'loop')           # BEQ
-s.w(0x1039); s.l(0xfffffc06)       # move.b $fffffc06,d0
+s.w(0x1039); s.l(0x00fffc06)       # move.b $fffc06,d0
 # MIDI real-time: ignore >= $F8, preserve running status.
 s.cmpb(0xf8,0); s.branch(0x6400,'loop')   # BCC
 s.w(0x0800); s.w(7)               # btst #7,d0 (status vs data)
@@ -400,7 +413,7 @@ s.label('cc_mode_lp')
 s.movq(0,2)                                 # LP: mode 0
 s.label('cc_mode_write')
 s.ym_select(18)                             # AT2150 CTRL
-s.w(0x1239); s.l(0xffff8800)                # move.b $ffff8800,d1 (read CTRL)
+s.w(0x1239); s.l(0x00ff8800)                # move.b $ff8800,d1 (read CTRL)
 s.w(0x0201); s.w(0x00f9)                    # andi.b #$f9,d1 (clear MODE bits)
 s.w(0x8202)                                 # or.b d2,d1 (set new MODE)
 s.ym_select(18)
@@ -408,7 +421,7 @@ s.ym_data(1)                                # move.b d1,$ffff8802
 s.branch(0x6000,'loop')
 s.label('cc_en')
 s.ym_select(18)                             # AT2150 CTRL
-s.w(0x1239); s.l(0xffff8800)                # move.b $ffff8800,d1 (read CTRL)
+s.w(0x1239); s.l(0x00ff8800)                # move.b $ff8800,d1 (read CTRL)
 s.cmpb(64,0); s.branch(0x6500,'cc_en_off')  # value < 64 -> bypass
 s.w(0x0001); s.w(0x0001)                    # ori.b #$01,d1 (EN=1)
 s.branch(0x6000,'cc_en_write')
@@ -475,8 +488,8 @@ s.lea('voice_owner',0)
 s.move_b_imm_ind(0xff,0,0)             # voice_owner[v] = $FF
 s.movb(0,1)
 s.addi_b(8,1)                          # d1 = 8+v (volume register)
-s.move_b_abs(1,0xffff8800)             # select volume register
-s.move_b_imm_abs(0,0xffff8802)         # volume = 0
+s.move_b_abs(1,0x00ff8800)             # select volume register
+s.move_b_imm_abs(0,0x00ff8802)         # volume = 0
 s.rts()
 
 # kill_slot: d0.w = slot. Releases main AND dup voices atomically (with
@@ -628,16 +641,16 @@ s.w(0xee89)                            # lsr.l #7,d1  (>> 15 au total)
 s.label('cv_main_period')
 s.movb(7,0)
 s.add_b(0,0)                           # d0 = 2v (registre période lo)
-s.move_b_abs(0,0xffff8800)             # select 2v
-s.move_b_abs(1,0xffff8802)             # période lo
+s.move_b_abs(0,0x00ff8800)             # select 2v
+s.move_b_abs(1,0x00ff8802)             # période lo
 s.lsr_w(8,1)                           # d1 = période hi
 s.addq_b(1,0)                          # d0 = 2v+1
-s.move_b_abs(0,0xffff8800)             # select 2v+1
-s.move_b_abs(1,0xffff8802)             # période hi (YM masque 4 bits)
+s.move_b_abs(0,0x00ff8800)             # select 2v+1
+s.move_b_abs(1,0x00ff8802)             # période hi (YM masque 4 bits)
 s.movb(7,0)
 s.addi_b(8,0)                          # d0 = 8+v (volume)
-s.move_b_abs(0,0xffff8800)             # select 8+v
-s.move_b_imm_abs(15,0xffff8802)        # volume = 15
+s.move_b_abs(0,0x00ff8800)             # select 8+v
+s.move_b_imm_abs(15,0x00ff8802)        # volume = 15
 s.rts()
 
 # alloc_voice_auto: cur_role set (0=main, 1=dup). Finds a free voice,

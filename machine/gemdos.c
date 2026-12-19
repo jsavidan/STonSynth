@@ -1116,7 +1116,21 @@ void gemdos_dispatch (UL as)
         SET_N();
         switch (n)
         {
+                case 32:
+                        /* Super() : STonSynth n'emule pas les privileges
+                         * utilisateur/superviseur ; on accepte
+                         * silencieusement pour les programmes qui
+                         * accede au materiel (ex. MIDISYN). */
+                        DREG(0) = 0;
+                        return;
+                case 2:
+                        /* Cconout (vraie fonction GEMDOS 2) */
+                        Cconout (LM_UW(MEM(args+2)));
+                        return;
                 case 5:
+                        /* alias legacy : les premiers MIDISYN utilisaient
+                         * la fonction 5 (Cprnout sur un vrai GEMDOS) pour
+                         * l'echo console ; on continue a l'honorer ici. */
                         Cconout (LM_UW(MEM(args+2)));
                         return;
                 case 9:

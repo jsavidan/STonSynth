@@ -205,3 +205,95 @@ voix), Note Off atomique, switch de mode mid-note dans les deux sens,
 CC103 mid-note, CC ignorés, hors-gamme, retrigger, cœur YM2149 seul
 (résultats identiques + CC filtre ignorés après des notes), AT2150A
 présent (CC filtre v5 fonctionnels).
+
+---
+
+## Session Hatari (2025-12) — image disquette MIDISYN.ST et bugs réels trouvés
+
+### Livrable : `MIDISYN.ST` (racine du repo)
+
+Image disquette 720 Ko FAT12 bootable, construite par
+`tools/make_midisyn_disk.py` (mtools + suppression des entrées VFAT) :
+
+- `MIDISYN.TOS` à la racine (lancement manuel depuis le desktop) ;
+- `AUTO/MIDISYN.PRG` (auto-démarrage) — **EmuTOS n'exécute que les
+  `*.PRG` du dossier AUTO** (prouvé par trace `Fsfirst("\AUTO\*.PRG")`) ;
+  le TOS réel accepte .PRG/.TOS/.TTP, donc .PRG marche partout ;
+- `LISEZMOI.TXT` (aide-mémoire des CC, CRLF).
+
+Vérifié sous Hatari 2.5.0 headless + EmuTOS 1.4 192K (`--machine st`) :
+10/10 checks end-to-end PASS (auto-boot Pexec, Super(0), sentinelle
+d'init, Note On/Off mono, unison parfait CC102, Note Off atomique,
+detune 50 cents CC103 → périodes 426/438 sur note 62, 0 bus error).
+Suite STonSynth `tools/test_midisyn.py` : 39/39 PASS (non-régression).
+
+### Bug 5 — adresses matérielles émises en `$FFFFxxxx`
+
+Hatari ne miroite pas `$FFFF8800` dans sa memory map (contrairement à
+ce que laissait croire STonSynth, mémoire plate masquée). Toutes les
+adresses IO passent en **`$00FFxxxx`** (20 occurrences dans
+`build_midisyn.py`) : identique sur un vrai 68000 (bus 24 bits,
+troncature d'adresse), fonctionne sur STonSynth et Hatari.
+
+### Bug 6 — helper console : fonction GEMDOS 5 = Cprnout, pas Cconout
+
+Le helper `cconout` utilisait le trap #1 fonction **5** (Cprnout =
+imprimante) au lieu de **2** (Cconout). Sans imprimante, EmuTOS boucle
+indéfiniment en interrogeant le port A du YM → programme figé.
+Corrigé dans `build_midisyn.py` ; **le même bug existait dans le
+dispatch natif de STonSynth** (`machine/gemdos.c` : `case 5: Cconout`)
+→ ajout de `case 2: Cconout`, `case 5` conservé en alias legacy
+documenté, et `case 32` (Super) en no-op silencieux.
+
+### Bug 7 — `Super(0)` obligatoire au démarrage
+
+Sous un vrai GEMDOS (EmuTOS/Hatari, et sur ST réel), les écritures en
+`$FF8xxx` depuis le **mode utilisateur** provoquent un **bus error**
+(prouvé par programmes YMTEST contrôlés : sans Super → bus error à la
+première écriture ; avec Super(0) → 0 erreur, les 3 encodages
+d'adressage passent). Le commentaire v3 « PSG/ACIA non protégés en
+mode utilisateur » était faux (jamais testé sous vrai GEMDOS ;
+STonSynth n'émule pas les privilèges). Correctif : `Super(0)` émis au
+label `start` (`clr.l -(sp)` ; `move.w #$20,-(sp)` ; `trap #1` ;
+`addq.l #6,sp`). MIDISYN ne rend jamais la main à l'OS, pas de
+restauration nécessaire.
+
+### Recette de test Hatari headless (reproductible)
+
+- EmuTOS 1.4 192K (`etos192uk.img`, rapporte TOS 1.04) avec
+  `--machine st` — le TOS 1 Mo bundlé avec Hatari (v2.06) pose des
+  problèmes de MMU/protection ;
+- `HOME=<répertoire vide>` pour isoler de la config utilisateur
+  (~/.hatari.cfg peut insérer d'autres disques / GEMDOS HD) ;
+- `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy` ;
+- **les deux flags `--midi-in` ET `--midi-out` sont requis** : le
+  midi-out par défaut compilé (`/dev/snd/midiC1D0`) n'existe pas sur
+  macOS et son échec d'open désactive TOUT le MIDI ;
+- ouvrir le FIFO MIDI en `O_RDWR|O_NONBLOCK` **avant** de lancer
+  Hatari (sinon son `fopen("rb")` échoue) ;
+- `--trace psg_write,gemdos` : lignes `ym write data reg=0x.. val=0x..`
+  et `GEMDOS 0x.. Nom(...)` ; filtrer `reg=0xe` (port A, pollué par le
+  driver disquette d'EmuTOS).
+
+### Piège mtools sur macOS (tools/make_midisyn_disk.py)
+
+mtools 4.0.41 échoue (« no match for target » sur mcopy, entrées de
+répertoire manquantes sur mmd) quand il hérite de **`LC_CTYPE=UTF-8`**,
+valeur exportée par défaut par macOS qui **n'est pas un nom de locale
+valide** → `setlocale()` échoue et la conversion de noms de fichiers
+déraille. Bash masque le problème car il réécrit `LC_CTYPE=C.UTF-8`
+pour ses propres enfants. Correctif dans le script : **`LC_ALL=C`**
+forcé dans l'env des subprocess mtools (domine LANG/LC_CTYPE).
+
+### Flake observé sur la suite STonSynth (non résolu, documenté)
+
+Une mort sporadique de l'émulateur STonSynth a été observée une fois
+(BrokenPipe sur le FIFO MIDI au démarrage du test AT2150, ~1 run sur
+10 ; 0/30 en reproduction ciblée spawn→note→close ; 9/10 runs de suite
+à 39/39). Aucun mécanisme reliant les correctifs Hatari (Super no-op,
+Cconout fn 2, adresses $00FFxxxx) à une mort de processus n'a été
+trouvé — le `default` d'avant était comportementalement équivalent et
+Cconout ne fait qu'écrire sur stderr. Piste privilégiée : une course
+préexistante dans le thread lecteur du FIFO MIDI de l'émulateur
+(l'ACIA émulée est déjà connue pour ses overruns, cf. bug 4). À
+investiguer si le flake se reproduit plus souvent.
