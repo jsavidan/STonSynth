@@ -43,9 +43,14 @@ Term show_term = NULL;
 
 int boot_dev=0;
 int warmboot=0;
-int midi = 0;
 
 int nocart = 1;
+
+/* Set by boss_reinit(): the machine (memory, TOS image, CPU, hardware) has
+ * been initialized. Shared between "go" and "loadprg" so that a "go"
+ * typed after "loadprg" resumes the loaded program instead of wiping it
+ * with a full reinit (init_mem memsets RAM). */
+static int boss_initialized = 0;
 
 extern char *parallel_dev;
 int gr_mode = MODE_COLOR;
@@ -288,17 +293,14 @@ int boss_cmd_loadcart(int argc, char **argv)
 
 int boss_cmd_go(int argc, char **argv)
 {
-  static int boss_first_time = 1;
-
   UNUSED(argc);
   UNUSED(argv);
   
-  if(boss_first_time) {
+  if(!boss_initialized) {
     if(boss_reinit()) {
       ec_stderr("emulator could not initialize itself\n");
       return 1;
     }
-    boss_first_time = 0;
   }
   boss_go();
   return 0;
@@ -440,9 +442,6 @@ int boss_reinit(void)
     load_file(cartfilename, (char *)MEM(0xfa0000));
   }
   
-#if 0 
-  if (midi) init_midi();
-#endif
   init_hardware();
   init_ikbd();
 #if 0 /* parallel port */
@@ -451,6 +450,7 @@ int boss_reinit(void)
   nf_init();
   init_cpu();
   flags = 0;
+  boss_initialized = 1;
   return 0;
 }
 

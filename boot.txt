@@ -1,3 +1,17 @@
-set midi 1
+# STonSynth boot script - MIDISYN
+# MIDI init is now automatic (init_midi() at startup in main.c, ACIA hookup
+# in acias_init()); no "set midi" needed anymore.
+#
+# Load the TOS image (needed for the machine reset vectors), then load and
+# start the 68K program. The program prints its welcome message and the
+# detected chip (YM2149 / AT2150A) on the console, then polls the MIDI ACIA.
+#
+# Useful shell commands while the program runs:
+#   Ctrl+A then SPACE   break back to the shell (emulation keeps its state)
+#   go                  resume the loaded program (does NOT reinit anymore)
+#   midinote on 60 100  inject a note through the ring buffer (test)
+#   midi list           list CoreMIDI sources (auto-connected)
+#   at2150 present off  simulate a plain YM2149 (chip detection test)
+#   log file <path>     log all console messages to a file
 loadtos data/emutos2.img
 loadprg Samples/FS/auto/midisyn.tos

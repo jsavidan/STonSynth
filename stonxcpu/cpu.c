@@ -377,12 +377,20 @@ try{
   case 2: 
     EX_BUS_ERROR(ex_addr,ex_rw);
     pc = LM_UL(ADDR(8));
-    /* TODO, check */
+    if (pc == 0) {
+      ec_stderr("Bus error with NULL vector (0x08): no TOS/handler installed. CPU halted.\n");
+      set_cpu_status(CPU_STATUS_DEAD);
+      return;
+    }
     break;
   case 3:
     EX_ADDRESS_ERROR(ex_addr,ex_rw);
     pc = LM_UL(ADDR(12));
-    /* TODO, check */
+    if (pc == 0) {
+      ec_stderr("Address error with NULL vector (0x0c): no TOS/handler installed. CPU halted.\n");
+      set_cpu_status(CPU_STATUS_DEAD);
+      return;
+    }
     break;
   case 4:
     ILLEGAL();

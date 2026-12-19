@@ -153,10 +153,11 @@ void acias_init(void)
 
   acia_set_output(ikbd_acia, my_ikbd_send_byte, NULL);
   acia_set_input(ikbd_acia, fifo_get_char_void, (void *) ikbd_acia_fifo);
-  {
-    extern int midi;
-    if (midi) init_midi();
-  }
+  /* Always feed the MIDI ACIA from the MIDI ring buffer (CoreMIDI ->
+   * midi.c). init_midi() is idempotent and re-hooks the ACIA on each
+   * machine reinit; the one-time host setup (mutex, CoreMIDI ports) is
+   * done at startup from main(). */
+  init_midi();
 }
 
 

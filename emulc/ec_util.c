@@ -150,10 +150,12 @@ void ec_vstderr(const char *fmt, va_list ap)
       break;
     case LOGFILE:
       fprintf(logfile, "%s", buf);
+      fflush(logfile);
       break;
     case LOGBOTH:
       fprintf(stderr, "%s", buf);
       fprintf(logfile, "%s", buf);
+      fflush(logfile);
       break;
     }
   }
@@ -188,10 +190,12 @@ void ec_fprintf(void *dummy, const char *fmt, ...)
       break;
     case LOGFILE:
       fprintf(logfile, "%s", buf);
+      fflush(logfile);
       break;
     case LOGBOTH:
       fprintf(stderr, "%s", buf);
       fprintf(logfile, "%s", buf);
+      fflush(logfile);
       break;
     }
   }

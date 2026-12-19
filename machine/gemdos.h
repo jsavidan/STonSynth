@@ -18,7 +18,6 @@
 
 #define MAXDRIVES 26
 
-extern int redirect_cconws;
 extern int drive_bits;
 
 #define SYSBASE() LM_UL(MEM(0x4f2))
@@ -26,6 +25,9 @@ extern int drive_bits;
 #define TOS_VERSION(os_beg) LM_UW(MEM((os_beg)+2))
 
 extern void Gemdos(UL as);
+extern void gemdos_dispatch(UL as);
+extern void Cconws(char *str);
+extern void Cconout(UW c);
 extern int Bios(void);
 extern int disk_bpb(int dev);
 extern int disk_rw(char *args);

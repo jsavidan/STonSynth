@@ -56,7 +56,7 @@
 #define STATFUNC lstat
 #endif
 
-#define DEBUG_GEMDOS 1
+#define DEBUG_GEMDOS 0
 #define perror(a) ec_stderr("%s: %s\n", (a), strerror(errno))
 #define DEFAULT_MODE 0644
 #define DEFAULT_DIRMODE 0755
@@ -151,12 +151,26 @@ int add_gemdos_drive (char d, char *path)
  */
  
 
-int redirect_cconws = 0;
-
 void Cconws (char *str)
 {
-        if (!redirect_cconws) return;
-        fputs(str,stdout);
+        char buf[256];
+        int n;
+
+        /* bounded copy: str points into emulated memory */
+        for (n = 0; n < 255 && str[n]; n++)
+                buf[n] = str[n];
+        buf[n] = 0;
+        ec_stderr("%s", buf);
+        SET_Z();
+}
+
+void Cconout (UW c)
+{
+        char buf[2];
+
+        buf[0] = (char)(c & 0xff);
+        buf[1] = 0;
+        ec_stderr("%s", buf);
         SET_Z();
 }
 
@@ -1080,14 +1094,17 @@ void Fattrib (char *name, UW mode, UW attrib)
   if the saved sr indicated that the caller was in user mode, then
   the args are at addresses starting from USP.
 */
-void Gemdos (UL as)
+/* Native GEMDOS dispatcher. `as` points to the caller's argument block
+ * (see comment below). This is the shared body used both by the cartridge
+ * glue (Gemdos()) and by the direct trap dispatch in cpubis.c, which needs
+ * GEMDOS console services even when no TOS/cartridge is installed. */
+void gemdos_dispatch (UL as)
 {
 #ifndef _WIN32
         W n;
         UW ssr;
         UL args;
 
-        if(nocart) return;
         sr &= ~MASK_CC_V;
         ssr = LM_UW(MEM(as-4));
         if (BIT(13,ssr) == 0) args = AREG(8);
@@ -1099,6 +1116,9 @@ void Gemdos (UL as)
         SET_N();
         switch (n)
         {
+                case 5:
+                        Cconout (LM_UW(MEM(args+2)));
+                        return;
                 case 9:
                         Cconws ((char *)MEM(LM_UL(MEM(args+2))));
                         return;
@@ -1187,9 +1207,18 @@ void Gemdos (UL as)
                                 LM_UW(MEM(args+8)));
                         return;
                 default:
+                        DREG(0) = 0;
+                        ec_stderr("Gemdos: unsupported function %d\n", n);
                         break;
         }
 #endif	/*!_WIN32*/
+}
+
+/* Cartridge entry point: only active when the STonX cartridge is loaded. */
+void Gemdos (UL as)
+{
+        if(nocart) return;
+        gemdos_dispatch(as);
 }
 
 

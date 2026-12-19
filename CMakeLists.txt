@@ -211,11 +211,13 @@ if(STONSYNTH_ENABLE_AUDIO)
 endif()
 
 # 8. Support CoreMIDI natif sur macOS
+# (l'alimentation du ring buffer MIDI est dans machine/midi.c ;
+#  l'ancien chemin direct YM de midi_coremidi.c a ete supprime :
+#  le MIDI doit transiter par l'ACIA pour etre traite par le 68000)
 if(APPLE)
     find_library(COREMIDI_FRAMEWORK CoreMIDI REQUIRED)
     find_library(COREFOUNDATION_FRAMEWORK CoreFoundation REQUIRED)
     target_compile_definitions(stonsynth PRIVATE STONSYNTH_HAS_COREMIDI=1)
-    target_sources(stonsynth PRIVATE machine/midi_coremidi.c)
     target_link_libraries(stonsynth PRIVATE ${COREMIDI_FRAMEWORK} ${COREFOUNDATION_FRAMEWORK})
 endif()
 

@@ -20,6 +20,7 @@
 #include "version.h"
 
 #include "at2150.h"
+#include "midi.h"
  
 #define MAINTAINER "Laurent Vogel <lvl2@club-internet.fr>"
 
@@ -96,6 +97,11 @@ int main (int argc, char *argv[])
         init_ui();
         boss_init();
         at2150_reset();
+        /* Set up the MIDI ring buffer and the CoreMIDI ports (virtual
+         * "STonSynth MIDI In" destination + auto-connection of physical
+         * sources) at startup, not lazily on the first pushed byte.
+         * The ACIA hookup itself happens in acias_init() at machine init. */
+        init_midi();
         ui_welcome(
 "This is STonC version " VERSION ", based on STonX version 0.6.7-epsilon.\n"
 "STonC port (C) 1998-2004 by Laurent Vogel;\n"

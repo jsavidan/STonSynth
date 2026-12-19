@@ -34,6 +34,10 @@ void at2150_reset(void);
 void ym_audio_test(void);
 void at2150_audio_test(void);
 
+/* Présence de l'AT2150A sur les ports PSG (1) ou YM2149 simple (0).
+ * Contrôlable depuis le shell : "at2150 present on|off". */
+extern int at2150_present;
+
 /* Accès registres (prêts pour le câblage MMIO) */
 uint16_t at2150_read_w(uint32_t offset);
 void     at2150_write_w(uint32_t offset, uint16_t val);

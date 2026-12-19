@@ -180,7 +180,18 @@ void exception (int n, UL nw)
 {
         UW tsr;
         L new_pc;
-        
+
+        if (nw == 0) {
+                /* Null exception vector: no TOS/handler was ever installed
+                 * (bare "loadprg" program). Jumping to pc=0 makes the CPU
+                 * execute garbage and cascade into a double bus error;
+                 * halt with a clear diagnostic instead. */
+                ec_stderr("Exception %d at pc=%08lx with NULL vector: no TOS/handler installed. CPU halted.\n",
+                          n, (UL)pc);
+                set_cpu_status(CPU_STATUS_DEAD);
+                return;
+        }
+
         FIX_CCR();
         tsr = sr;
 #if 1
@@ -331,6 +342,37 @@ void ex_linef(void)
 #endif
 }
 
+/* Direct native dispatch of a GEMDOS trap (#1) when no exception vector is
+ * installed (bare "loadprg" program: no TOS booted, no cartridge).
+ * Emulates the exception frame push performed by exception(), runs the
+ * native GEMDOS dispatcher, then emulates the RTE that the missing handler
+ * would have performed. Without this, a trap #1 jumps to pc=0 (null vector)
+ * and the CPU walks through garbage until the double bus error halt. */
+static void gemdos_trap_direct (void)
+{
+        UW tsr;
+        UL ret_pc;
+
+        FIX_CCR();
+        tsr = sr;
+        if (!SUPERVISOR_MODE)
+                enter_supervisor_mode();
+        PUSH_UL(pc);          /* return address */
+        PUSH_UW(tsr);         /* saved SR */
+        /* frame is now: SR at SP, return PC at SP+2 ; dispatcher expects
+         * as = SP+4 (as-4 = saved SR, as-2 = saved PC, as+2 = args) */
+        gemdos_dispatch(SP + 4);
+        /* emulate RTE: pop SR, pop PC, restore user mode if needed */
+        sr = LM_UW(MEM(SP)) & MASK_SR;
+        CHECK_CCR();
+        ret_pc = LM_UL(MEM(SP + 2));
+        SP += 6;
+        if (!SUPERVISOR_MODE)
+                enter_user_mode();
+        pc = ret_pc;
+        CHECK_PC();
+}
+
 void ex_trap(int n)
 {
         UL nw;
@@ -356,6 +398,13 @@ void ex_trap(int n)
                 ec_stderr("GEMDOS(%02x)\n", nw);
 #endif
                 nw = LM_UL(EXCEPTION_VECTOR(n));
+                if (nw == 0) {
+                        /* No TOS and no cartridge: no GEMDOS handler was
+                         * ever installed. Dispatch natively so that bare
+                         * programs can use GEMDOS console services. */
+                        gemdos_trap_direct();
+                        return;
+                }
                 DT(("GEMDOS(%02x) -> %lx\n", nw));
                 break;
         case T_TRAP_GEM:

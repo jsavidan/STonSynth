@@ -48,7 +48,6 @@ void midi_push_byte(uint8_t byte)
         init_midi();
     }
 
-
     pthread_mutex_lock(&midi_state.lock);
     uint16_t next = (midi_state.head + 1) % MIDI_BUF_SIZE;
     if (next != midi_state.tail) {
@@ -152,6 +151,49 @@ static void coremidi_init(void)
 }
 
 #endif /* STONSYNTH_HAS_COREMIDI */
+
+/* ---------------------------------------------------------------------------
+ * Diagnostics: list the CoreMIDI sources seen by the host.
+ * Note: sources are AUTO-CONNECTED to the ring buffer by coremidi_init();
+ * there is no "open" needed anymore (the old midi_coremidi.c direct YM
+ * write path has been removed: MIDI must transit through the ACIA so the
+ * 68000 program processes it).
+ * ------------------------------------------------------------------------- */
+
+int midi_source_count(void)
+{
+#ifdef STONSYNTH_HAS_COREMIDI
+    return (int)MIDIGetNumberOfSources();
+#else
+    return 0;
+#endif
+}
+
+const char *midi_source_name(int index)
+{
+#ifdef STONSYNTH_HAS_COREMIDI
+    static char name_buf[128];
+    ItemCount n = MIDIGetNumberOfSources();
+    MIDIEndpointRef ep;
+    CFStringRef name = NULL;
+
+    if (index < 0 || (ItemCount)index >= n)
+        return NULL;
+    ep = MIDIGetSource((ItemCount)index);
+    if (ep && MIDIObjectGetStringProperty(ep, kMIDIPropertyName, &name) == noErr && name) {
+        Boolean ok = CFStringGetCString(name, name_buf, (CFIndex)sizeof(name_buf),
+                                        kCFStringEncodingUTF8);
+        CFRelease(name);
+        if (ok)
+            return name_buf;
+    }
+    snprintf(name_buf, sizeof(name_buf), "MIDI Source %d", index);
+    return name_buf;
+#else
+    (void)index;
+    return NULL;
+#endif
+}
 
 void init_midi(void)
 {

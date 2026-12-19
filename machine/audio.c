@@ -53,6 +53,12 @@ typedef struct {
 
 static AT2150_State at2150_state;
 
+/* Machine configuration: is the AT2150A (instead of a plain YM2149) wired
+ * on the PSG ports? When 0, select values >= 16 on $FF8800 wrap to 4 bits
+ * like a real YM2149 and no AT2150 register is reachable from the 68000.
+ * Toggle from the shell with "at2150 present on|off". */
+int at2150_present = 1;
+
 #ifdef STONSYNTH_HAS_SDL2
 
 /* Precomputed LUTs in Q1.23 (no trig/div in realtime audio callback) */
@@ -512,9 +518,25 @@ void at2150_write_w(uint32_t offset, uint16_t val)
  * 4. Historical YM2149 Hardware Register emulation ($FF8800-$FF8803)
  * ============================================================================ */
 
+/* AT2150A extension registers are reached through the classic YM ports:
+ * writing a select value of 16+k to $FF8800 selects AT2150 register k
+ * (16-bit registers at byte offsets 2*k). A plain YM2149 only decodes 4
+ * address bits and wraps, which is what makes the detection possible. */
+#define AT2150_SELECT_BASE 16
+#define AT2150_SELECT_COUNT 8
+
+static int at2150_reg_selected(void)
+{
+    return at2150_present
+        && YM_select >= AT2150_SELECT_BASE
+        && YM_select < AT2150_SELECT_BASE + AT2150_SELECT_COUNT;
+}
+
 B LOAD_B_ff8800(void)
 {
-    switch (YM_select)
+    if (at2150_reg_selected())
+        return (B)(at2150_read_w((YM_select - AT2150_SELECT_BASE) * 2) & 0xff);
+    switch (YM_select & 15)
     {
         case 0:  return Snd.YM_ChannelA.finetune;
         case 1:  return Snd.YM_ChannelA.crsetune;
@@ -540,7 +562,7 @@ B LOAD_B_ff8801(void) { return (B) 0xff; }
 B LOAD_B_ff8802(void) { return (B) 0; }
 B LOAD_B_ff8803(void) { return (B) 0xff; }
 
-void STORE_B_ff8800(B v) { YM_select = v & 15; }
+void STORE_B_ff8800(B v) { YM_select = v; } /* raw value; YM2149 decodes 4 bits on use */
 void STORE_B_ff8801(B v) { UNUSED(v); }
 
 static void ym_write_reg_unlocked(uint8_t reg, uint8_t val)
@@ -583,7 +605,12 @@ void STORE_B_ff8802(B v)
     }
 #endif
 
-    ym_write_reg_unlocked((uint8_t)YM_select, (uint8_t)v);
+    if (at2150_reg_selected()) {
+        /* cast through uint8_t: B is plain char (signed on some targets) */
+        at2150_write_w((YM_select - AT2150_SELECT_BASE) * 2, (uint16_t)(uint8_t)v);
+    } else {
+        ym_write_reg_unlocked((uint8_t)(YM_select & 15), (uint8_t)v);
+    }
 
 #ifdef STONSYNTH_HAS_SDL2
     if (ym_state.dev != 0) {
