@@ -53,6 +53,27 @@ fait qu'un `Cconws` — reproduisait à l'identique `addr=00010101`, `sp~$0800`,
 9. **`fflush` du fichier de log** (`emulc/ec_util.c`) pour survivre aux kills.
 10. `DEBUG_GEMDOS` passé à 0 (bruit de debug).
 
+## Correctif « at2150 on → silence » (défaut de cutoff)
+
+Symptôme : `at2150 on lp` rendait le son inaudible. Cause : `at2150_reset()`
+mettait cutoff=0, or le mapping est fc = 40·300^(c/255) → cutoff 0 = **40 Hz** ;
+un passe-bas à 40 Hz atténue le contenu AC de -30 à -40 dB et ne laisse que de
+la DC (bloquée par la chaîne audio) → silence perçu.
+
+Correctifs :
+- `AT2150_DEFAULT_CUTOFF = 160` (≈ 1,4 kHz) dans at2150.h, appliqué par
+  `at2150_reset()` — audible dans les 3 modes (mesures AC via dump PCM live,
+  signal carré tenue + ymtest) : LP -0,4 dB, HP -12 dB, BP -15 dB vs bypass,
+  contre -11…-41 dB à cutoff 0 selon le signal.
+- Le programme 68K, à la détection AT2150, **lit CUTOFF et ne le réécrit à 160
+  que s'il vaut 0** (défaut hardware nu = 40 Hz inaudible) — toute valeur
+  utilisateur (shell ou CC avant loadprg) est préservée. CTRL/EN n'est pas
+  touché. Vérifié par DBG : cutoff 0 forcé → écriture 160 ; cutoff 180 forcé →
+  aucune réécriture.
+- Shell `at2150 on` affiche l'état effectif (mode/cutoff/res) et avertit si
+  cutoff=0 ; nouvelle commande `at2150 pcm <fichier|off>` qui dumpe le PCM
+  live post-filtre (int16) pour vérifier « ce qu'on entend » sans oreilles.
+
 ## Programme 68K (`build_midisyn.py`, v5)
 
 - Message d'accueil via GEMDOS `Cconws` (trap #1), chaînes en PC-relatif

@@ -161,7 +161,10 @@ static inline int16_t at2150_process_sample(int16_t ym_sample,
 void at2150_reset(void)
 {
     at2150_state.ctrl      = 0; /* EN = 0 (bypass), MODE = 0 (LP) */
-    at2150_state.cutoff    = 0;
+    /* cutoff=0 correspond à fc = 40 Hz (mapping fc = 40·300^(c/255)) :
+     * un passe-bas y est quasi inaudible (-41 dB). Défaut audible dans
+     * les 3 modes (LP -1,5 dB, BP/HP -10 dB sur une carrée 440 Hz). */
+    at2150_state.cutoff    = AT2150_DEFAULT_CUTOFF;
     at2150_state.resonance = 0;
     at2150_state.prev_en   = 0;
     at2150_state.ic1eq     = 0;
@@ -841,5 +844,43 @@ int at2150_capture_ymtest_raw(const char *path, int enable_filter)
     (void)path;
     (void)enable_filter;
     return -1;
+#endif
+}
+
+/* ----------------------------------------------------------------------------
+ * Live PCM dump: writes everything the SDL audio callback renders (post
+ * AT2150 filter) to a raw int16 file — lets you verify "what you hear".
+ * ------------------------------------------------------------------------- */
+
+int at2150_pcm_dump_start(const char *path)
+{
+#ifdef STONSYNTH_HAS_SDL2
+    if (at2150_pcm_dump) {
+        fclose(at2150_pcm_dump);
+        at2150_pcm_dump = NULL;
+    }
+    at2150_pcm_dump = fopen(path, "wb");
+    if (!at2150_pcm_dump) {
+        ec_stderr("at2150 pcm: cannot open '%s'\n", path);
+        return -1;
+    }
+    ym_audio_init_once(); /* make sure the callback runs so the dump fills */
+    ec_stderr("at2150 pcm: dumping live audio to '%s'\n", path);
+    return 0;
+#else
+    (void)path;
+    ec_stderr("at2150 pcm: audio disabled in this build\n");
+    return -1;
+#endif
+}
+
+void at2150_pcm_dump_stop(void)
+{
+#ifdef STONSYNTH_HAS_SDL2
+    if (at2150_pcm_dump) {
+        fclose(at2150_pcm_dump);
+        at2150_pcm_dump = NULL;
+        ec_stderr("at2150 pcm: dump stopped\n");
+    }
 #endif
 }

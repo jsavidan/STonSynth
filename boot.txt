@@ -14,4 +14,6 @@
 #   at2150 present off  simulate a plain YM2149 (chip detection test)
 #   log file <path>     log all console messages to a file
 loadtos data/emutos2.img
+at2150 on lp
+at2150 cutoff 180
 loadprg Samples/FS/auto/midisyn.tos

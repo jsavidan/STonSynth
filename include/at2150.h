@@ -29,6 +29,15 @@ extern "C" {
 #define AT2150_ID_VALUE        0x50u
 #define AT2150_REV_VALUE       0x01u
 
+/* Cutoff par défaut au reset : 160 ≈ 1,4 kHz (fc = 40·300^(c/255)).
+ * cutoff=0 = 40 Hz → passe-bas quasi inaudible (-41 dB) : à éviter. */
+#define AT2150_DEFAULT_CUTOFF  160u
+
+/* Dump PCM live de la sortie audio (post-filtre) vers un fichier raw
+ * int16 — commande shell : « at2150 pcm <fichier> » / « at2150 pcm off ». */
+int  at2150_pcm_dump_start(const char *path);
+void at2150_pcm_dump_stop(void);
+
 /* Cycle de vie & tests intégrés */
 void at2150_reset(void);
 void ym_audio_test(void);

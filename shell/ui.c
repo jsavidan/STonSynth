@@ -475,7 +475,7 @@ void ui_do_command(char *p)
     
   } else if(!strcmp(w, "at2150")) {
     if(ui_argc < 2) {
-      ec_stderr("usage: at2150 status | reset | bypass | on [lp|bp|hp] | off | cutoff <0..255> | res <0..15> | mode <lp|bp|hp> | present on|off\n");
+      ec_stderr("usage: at2150 status | reset | bypass | on [lp|bp|hp] | off | cutoff <0..255> | res <0..15> | mode <lp|bp|hp> | present on|off | pcm <file|off>\n");
       return;
     }
     if(!strcmp(ui_argv[1], "present")) {
@@ -549,7 +549,24 @@ void ui_do_command(char *p)
       }
       ctrl |= 0x01;
       at2150_write_w(0x04, ctrl);
-      ec_stderr("AT2150A filter enabled.\n");
+      {
+        uint16_t c = at2150_read_w(0x04);
+        uint16_t cut = at2150_read_w(0x06);
+        int m = (c >> 1) & 0x03;
+        const char *mn = (m == 0) ? "LP" : (m == 1) ? "BP" : (m == 2) ? "HP" : "RSV";
+        ec_stderr("AT2150A filter enabled: mode=%s cutoff=%u res=%u\n",
+                  mn, (unsigned)cut, (unsigned)at2150_read_w(0x08));
+        if (cut == 0) {
+          ec_stderr("warning: cutoff=0 = 40 Hz, quasi-silence en LP — "
+                    "utilisez « at2150 cutoff <0..255> » ou le CC74\n");
+        }
+      }
+    } else if(!strcmp(ui_argv[1], "pcm")) {
+      if(ui_argc >= 3 && strcmp(ui_argv[2], "off")) {
+        at2150_pcm_dump_start(ui_argv[2]);
+      } else {
+        at2150_pcm_dump_stop();
+      }
     } else if(!strcmp(ui_argv[1], "mode")) {
       if(ui_argc < 3) {
         ec_stderr("usage: at2150 mode lp|bp|hp\n");

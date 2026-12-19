@@ -118,6 +118,18 @@ s.cconws('msg_ym')
 s.branch(0x6000, 'detect_done')
 s.label('is_at2150')
 s.movq(1, 3)                       # chip flag: AT2150A
+# If CUTOFF reads 0 (bare-hardware power-on default = 40 Hz, inaudible LP),
+# raise it to the audible default; keep any user-set value otherwise.
+# Matches AT2150_DEFAULT_CUTOFF in at2150.h. EN (CTRL) is left untouched:
+# bypass until CC76 or shell "at2150 on".
+AT2150_DEFAULT_CUTOFF = 160       # ≈ 1,4 kHz ; 0 = 40 Hz → LP inaudible
+s.ym_select(19)                                    # AT2150 CUTOFF
+s.w(0x1239); s.l(0xffff8800)                       # move.b $ffff8800,d1 (read)
+s.testb(1)                                         # tst.b d1
+s.branch(0x6600,'cutoff_ok')                       # bne: keep user value
+s.ym_select(19)
+s.ym_data_imm(AT2150_DEFAULT_CUTOFF)               # write default (select persists)
+s.label('cutoff_ok')
 s.cconws('msg_at2150')
 s.label('detect_done')
 # Restore YM register 0.
