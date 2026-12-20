@@ -562,31 +562,11 @@ void STORE_B_ff820a(B v)
 
 
 B LOAD_B_ff8920(void) {return 0;}
-B LOAD_B_ff8910(void) {return 0;}
-B LOAD_B_ff8900(void) {return 0;}
 B LOAD_B_ff8921(void) {return 0;}
-B LOAD_B_ff8911(void) {return 0;}
-B LOAD_B_ff8901(void) {return 0;}
 B LOAD_B_ff8922(void) {return 0;}
-B LOAD_B_ff8912(void) {return 0;}
-B LOAD_B_ff8902(void) {return 0;}
 B LOAD_B_ff8923(void) {return 0;}
-B LOAD_B_ff8913(void) {return 0;}
-B LOAD_B_ff8903(void) {return 0;}
 B LOAD_B_ff8924(void) {return 0;}
-B LOAD_B_ff8904(void) {return 0;}
 B LOAD_B_ff8925(void) {return 0;}
-B LOAD_B_ff8905(void) {return 0;}
-B LOAD_B_ff8906(void) {return 0;}
-B LOAD_B_ff8907(void) {return 0;}
-B LOAD_B_ff8908(void) {return 0;}
-B LOAD_B_ff8909(void) {return 0;}
-B LOAD_B_ff890a(void) {return 0;}
-B LOAD_B_ff890b(void) {return 0;}
-B LOAD_B_ff890c(void) {return 0;}
-B LOAD_B_ff890d(void) {return 0;}
-B LOAD_B_ff890e(void) {return 0;}
-B LOAD_B_ff890f(void) {return 0;}
 
 
 

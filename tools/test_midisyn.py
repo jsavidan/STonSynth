@@ -20,7 +20,9 @@ Couvre les exigences de la mission (voir MIDISYN-UNISON-NOTES.md) :
  11. Retrigger : pas de slot duplique, un seul OFF libere tout.
  12. Coeur YM2149 historique (at2150 present off) : resultats identiques,
      CC filtre AT2150 ignores (aucun registre d'extension touche).
- 13. AT2150A present : CC filtre v5 toujours fonctionnels (non-regression).
+ 13. AT2150A present (cookie AT25) : CC filtre ecrivent dans la fenetre MMIO
+     $FF8900 (MOVE.B directs) avec read-modify-write sur CTRL ; aucun
+     acces via les selecteurs YM (alias supprime, spec rev 0.2).
 
 Le driver (tools/stonsynth_drive.py) pace les octets MIDI : l'ACIA 6850
 emulee n'a qu'un registre de reception, voir le docstring de midi().
@@ -360,6 +362,9 @@ def test_ym2149_seul(su):
         w = ds.writes_since(m)
         su.check('YM2149 seul : CC filtre (7/71/74) ignores apres des notes, '
                  'aucun registre d extension touche', w == [], f'ecritures={w}')
+        su.check('YM2149 seul : aucune ecriture dans la fenetre MMIO $FF8900 '
+                 '(cookie absent, spec 4.1/4.11)', ds.mmio_writes() == [],
+                 f'mmio={ds.mmio_writes()}')
         ds.note_off(60); ds.sleep(0.15)
         ds.note_off(64); ds.sleep(0.15)
         ds.note_off(67); ds.sleep(0.25)
@@ -370,19 +375,31 @@ def test_ym2149_seul(su):
         ds.close()
 
 
-def test_at2150_present_non_regression(su):
-    """AT2150A present : les CC filtre v5 restent fonctionnels."""
+def test_at2150_mmio(su):
+    """AT2150A present (cookie AT25 detecte au boot) : les CC filtre ecrivent
+    dans la fenetre MMIO independante $FF8900 par MOVE.B directs (spec rev
+    0.2 sections 4.1/4.2/4.11), jamais via les selecteurs YM $FF8800/$FF8802,
+    et CC75/CC76 font un read-modify-write sur CTRL preservant l'autre champ."""
     ds = StonSynth()
     try:
         ds.note_on(60, 100); ds.sleep(0.25)
-        m = ds.trace_mark()
-        ds.cc(74, 100); ds.sleep(0.15)
-        ds.cc(71, 100); ds.sleep(0.15)
-        ds.cc(7, 64); ds.sleep(0.15)
-        w = ds.writes_since(m)
-        su.check('AT2150 present : CC filtre v5 fonctionnels apres une note '
-                 '(cutoff=100, res=12, vol=64)',
-                 w == [(19, 100), (20, 12), (22, 64)], f'ecritures={w}')
+        m = ds.mmio_mark()
+        ds.cc(74, 100); ds.sleep(0.15)   # CUTOFF    -> $FF8906
+        ds.cc(71, 96); ds.sleep(0.15)    # RESONANCE -> $FF8908 (96>>3 = 12)
+        ds.cc(7, 64); ds.sleep(0.15)     # VOLUME    -> $FF890C
+        ds.cc(75, 100); ds.sleep(0.15)    # MODE HP   -> CTRL = 4 (EN preserve a 0)
+        ds.cc(76, 127); ds.sleep(0.15)   # EN on     -> CTRL = 5 (MODE preserve)
+        ds.cc(75, 0); ds.sleep(0.15)     # MODE LP   -> CTRL = 1 (EN preserve a 1)
+        ds.cc(76, 0); ds.sleep(0.15)      # EN off    -> CTRL = 0 (MODE preserve)
+        w = ds.mmio_since(m)
+        su.check('AT2150 MMIO : CC filtre -> $FF8900 (cutoff/res/vol) + RMW CTRL '
+                 '(mode/en preservent l autre champ)',
+                 w == [(0x06, 100), (0x08, 12), (0x0C, 64),
+                       (0x04, 4), (0x04, 5), (0x04, 1), (0x04, 0)],
+                 f'ecritures={w}')
+        bad = [x for x in ds.trace_writes() if x[0] >= 16]
+        su.check('AT2150 MMIO : aucune ecriture via selecteur YM >= 16 (alias supprime)',
+                 not bad, f'bad={bad}')
         ds.note_off(60); ds.sleep(0.25)
     finally:
         ds.close()
@@ -401,7 +418,7 @@ def main():
     test_cc_ignores(su)
     test_retrigger(su)
     test_ym2149_seul(su)
-    test_at2150_present_non_regression(su)
+    test_at2150_mmio(su)
     return su.summary()
 
 

@@ -486,10 +486,10 @@ void ui_do_command(char *p)
       }
       if(!strcmp(ui_argv[2], "on")) {
         at2150_present = 1;
-        ec_stderr("AT2150A present on the PSG ports (selects 16..23 reach AT2150 registers).\n");
+        ec_stderr("AT2150A present on the independent MMIO window $FF8900 (YM ports $FF8800/$FF8802 unchanged, spec rev 0.2).\n");
       } else if(!strcmp(ui_argv[2], "off")) {
         at2150_present = 0;
-        ec_stderr("Plain YM2149 mode: selects >= 16 wrap to 4 bits, no AT2150 registers.\n");
+        ec_stderr("Plain YM2149 mode: MMIO window $FF8900 reads 0 / writes ignored; YM ports unchanged.\n");
       } else {
         ec_stderr("usage: at2150 present on|off\n");
       }
@@ -503,8 +503,68 @@ void ui_do_command(char *p)
       uint16_t vol    = at2150_read_w(0x0C);
       int mode = (ctrl >> 1) & 0x03;
       const char *mname = (mode == 0) ? "LP" : (mode == 1) ? "BP" : (mode == 2) ? "HP" : "RSV";
-      ec_stderr("AT2150A id=0x%02x rev=0x%02x en=%d active=%d mode=%s cutoff=%u res=%u vol=%u\n",
-                id, rev, ctrl & 1, status & 1, mname, cutoff, res, vol);
+      ec_stderr("AT2150A id=0x%02x rev=0x%02x en=%d active=%d clip=%d mode=%s cutoff=%u res=%u vol=%u\n",
+                id, rev, ctrl & 1, status & 1, (status >> 1) & 1, mname, cutoff, res, vol);
+    } else if(!strcmp(ui_argv[1], "cap")) {
+      /* Capture PCM deterministe : « at2150 cap <lp|bp|hp|bypass> <cutoff>
+       * <res> <vol> <fichier> ». Sert aux vecteurs de reference (spec 7.3). */
+      if(ui_argc < 7) {
+        ec_stderr("usage: at2150 cap <lp|bp|hp|bypass> <cutoff 0..127> <res 0..15> <vol 0..127> <fichier>\n");
+        return;
+      }
+      int mode = -1;
+      if(!strcmp(ui_argv[2], "lp")) mode = AT2150_MODE_LP;
+      else if(!strcmp(ui_argv[2], "bp")) mode = AT2150_MODE_BP;
+      else if(!strcmp(ui_argv[2], "hp")) mode = AT2150_MODE_HP;
+      else if(!strcmp(ui_argv[2], "bypass")) mode = -2;
+      if(mode == -1) {
+        ec_stderr("unknown mode: %s (use lp|bp|hp|bypass)\n", ui_argv[2]);
+        return;
+      }
+      int cutoff = atoi(ui_argv[3]), res = atoi(ui_argv[4]), vol = atoi(ui_argv[5]);
+      const char *file = ui_argv[6];
+      int rc;
+      if(mode == -2)
+        rc = at2150_capture_ymtest_raw(file, 0);
+      else
+        rc = at2150_capture_mode_raw(file, (uint8_t)mode, (uint8_t)cutoff,
+                                     (uint8_t)res, (uint8_t)vol);
+      if(rc != 0) {
+        ec_stderr("error: capture failed for %s\n", file);
+        return;
+      }
+      ec_stderr("Wrote %s (mode=%s cutoff=%d res=%d vol=%d)\n",
+                file, ui_argv[2], cutoff, res, vol);
+    } else if(!strcmp(ui_argv[1], "capshape")) {
+      /* « at2150 capshape <forme 0..15> <fichier> » : capture bypass du
+       * programme standard avec la forme d'enveloppe donnée (C5, spec 7.3). */
+      if(ui_argc < 4) {
+        ec_stderr("usage: at2150 capshape <forme 0..15> <fichier>\n");
+        return;
+      }
+      int shape = atoi(ui_argv[2]);
+      if(at2150_capture_shape_raw(ui_argv[3], (uint8_t)shape) != 0) {
+        ec_stderr("error: capture failed for %s\n", ui_argv[3]);
+        return;
+      }
+      ec_stderr("Wrote %s (envelope shape 0x%02X, bypass)\n", ui_argv[3], shape & 0x0f);
+    } else if(!strcmp(ui_argv[1], "capswitch")) {
+      /* « at2150 capswitch <cutoff> <res> <vol> <echantillon> <fichier> » :
+       * capture filtree LP puis bascule HP a l'echantillon donne, SANS reset
+       * des integrateurs (transition de MODE, C5, spec 4.4/7.3). */
+      if(ui_argc < 7) {
+        ec_stderr("usage: at2150 capswitch <cutoff 0..127> <res 0..15> <vol 0..127> <echantillon> <fichier>\n");
+        return;
+      }
+      int cutoff = atoi(ui_argv[2]), res = atoi(ui_argv[3]), vol = atoi(ui_argv[4]);
+      long sw = atol(ui_argv[5]);
+      if(at2150_capture_modeswitch_raw(ui_argv[6], (uint8_t)cutoff, (uint8_t)res,
+                                       (uint8_t)vol, sw) != 0) {
+        ec_stderr("error: capture failed for %s\n", ui_argv[6]);
+        return;
+      }
+      ec_stderr("Wrote %s (LP->HP at sample %ld, cutoff=%d res=%d vol=%d)\n",
+                ui_argv[6], sw, cutoff, res, vol);
     } else if(!strcmp(ui_argv[1], "matrix")) {
       if(at2150_capture_ymtest_raw("ref_ym.raw", 0) != 0 ||
          at2150_capture_ymtest_raw("bypass_at2150.raw", 0) != 0 ||
@@ -622,6 +682,10 @@ void ui_do_command(char *p)
   } else if(!strcmp(w, "ymtest")) {
     ec_stderr("Playing YM2149 test arpeggio...\n");
     ym_audio_test();
+  } else if(!strcmp(w, "ymbaseline")) {
+    /* Test deterministe de la baseline YM2149 normative (spec rev 0.2
+     * section 3.6) : divideurs tone/bruit/enveloppe + 16 formes. */
+    ym_baseline_test();
   } else if(!strcmp(w, "midinote")) {
     if(ui_argc < 3) {
       ec_stderr("usage: midinote on|off <note 0..127> [vel 0..127] [ch 1..16]\n");

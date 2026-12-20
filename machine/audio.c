@@ -26,11 +26,16 @@
 extern int snd_porta;   /* defined in fdc.c */
 
 
-/* Q1.23 fixed-point constants */
-#define Q23_SHIFT              23
-#define Q23_ONE                (1 << Q23_SHIFT)         /* 8388608 */
-#define Q23_MAX                ((1 << Q23_SHIFT) - 1)   /*  8388607 */
-#define Q23_MIN                (-(1 << Q23_SHIFT))      /* -8388608 */
+/* Q2.30 signed fixed-point constants (spec AT2150A rev 0.2, section 5.6,
+ * decision 2 figee) : 30 bits fractionnaires, partie entiere de 2 bits +
+ * signe, plage [-4 ; +4-2^-30] (±3,9999998). Stockage sur 64 bits (33 bits
+ * sont necessaires). Remplace le Q1.23 de la rev 0.1 (Q23_MAX ≈ 0,99999988),
+ * incapable de representer k = 2 (RESONANCE = 0) ni le gain VOLUME max
+ * ≈ x1,98 sans saturation. */
+#define Q30_SHIFT              30
+#define Q30_ONE                (1LL << Q30_SHIFT)        /* 2^30 = 1,0 */
+#define Q30_MAX                (4LL * Q30_ONE - 1)       /*  4 - 2^-30 */
+#define Q30_MIN                (-4LL * Q30_ONE)          /* -4 */
 
 /* Note: Fs = 48000 Hz per AT2150A spec section 5.1 */
 #define YM_CLOCK               2000000.0
@@ -47,42 +52,65 @@ typedef struct {
     /* Previous EN state to detect 0->1 transition */
     uint8_t prev_en;
 
-    /* SVF TPT integrator states in Q1.23 */
-    int32_t ic1eq;
-    int32_t ic2eq;
+    /* STATUS.CLIP sticky (spec rev 0.2 section 4.5) : positionne a 1 des
+     * qu'une saturation arithmetique se produit sur le chemin filtre,
+     * reste a 1 jusqu'a la lecture de STATUS qui l'auto-efface. */
+    uint8_t clip;
+
+    /* SVF TPT integrator states in Q2.30 (int64, spec 5.6) */
+    int64_t ic1eq;
+    int64_t ic2eq;
 } AT2150_State;
 
 static AT2150_State at2150_state;
 
-/* Machine configuration: is the AT2150A (instead of a plain YM2149) wired
- * on the PSG ports? When 0, select values >= 16 on $FF8800 wrap to 4 bits
- * like a real YM2149 and no AT2150 register is reachable from the 68000.
+/* Machine configuration: is the AT2150A (instead of a plain YM2149) fitted?
+ * Spec rev 0.2: this NEVER changes the behaviour of the historical YM ports
+ * $FF8800/$FF8802 (selectors always wrap to 4 bits, section 3.1). It gates
+ * the independent MMIO window $FF8900 only (section 4.1: without an AT2150,
+ * reads return 0 and writes are ignored, never a bus error).
  * Toggle from the shell with "at2150 present on|off". */
 int at2150_present = 1;
 
 #ifdef STONSYNTH_HAS_SDL2
 
-/* Precomputed LUTs in Q1.23 (no trig/div in realtime audio callback).
- * CUTOFF is 7-bit (0..127) per AT2150A spec rev 0.1 section 5.2. */
-static int32_t svf_lut_a1[128][16];
-static int32_t svf_lut_a2[128][16];
-static int32_t svf_lut_a3[128][16];
-static int32_t svf_lut_k[16];
+/* Precomputed LUTs in Q2.30 (no trig/div in realtime audio callback).
+ * CUTOFF is 7-bit (0..127) per AT2150A spec rev 0.2 section 5.2.
+ * Stockage int64 : la plage Q2.30 (±4) exige 33 bits (spec 5.6). */
+static int64_t svf_lut_a1[128][16];
+static int64_t svf_lut_a2[128][16];
+static int64_t svf_lut_a3[128][16];
+static int64_t svf_lut_k[16];
 static int     svf_luts_ready = 0;
 
 static FILE *at2150_pcm_dump = NULL;
 
-static inline int32_t clamp_q23(int64_t v)
+/* Saturation à la plage Q2.30 SANS signalement CLIP : utiliee pour le
+ * stockage des LUT (valeurs par construction dans la plage, spec 5.6). */
+static inline int64_t clamp_q30(int64_t v)
 {
-    if (v > Q23_MAX) return Q23_MAX;
-    if (v < Q23_MIN) return Q23_MIN;
-    return (int32_t)v;
+    if (v > Q30_MAX) return Q30_MAX;
+    if (v < Q30_MIN) return Q30_MIN;
+    return v;
 }
 
-static inline int32_t mul_q23(int32_t a, int32_t b)
+/* Saturation à la plage Q2.30 SUR LE CHEMIN FILTRÉ : positionne STATUS.CLIP
+ * (sticky, spec rev 0.2 sections 4.5 et 5.6). */
+static inline int64_t sat_q30(int64_t v)
 {
-    int64_t prod = (int64_t)a * (int64_t)b;
-    return clamp_q23(prod / Q23_ONE);
+    if (v > Q30_MAX) { at2150_state.clip = 1; return Q30_MAX; }
+    if (v < Q30_MIN) { at2150_state.clip = 1; return Q30_MIN; }
+    return v;
+}
+
+/* Multiplication Q2.30 (spec 5.6 figee) : operandes 64 bits, produit etendu
+ * (128 bits sur l'hote — a qualifier cote FPGA en M3, spec section 9),
+ * decalage de 30 bits par DIVISION ENTIERE (troncature vers zero, pas
+ * decalage arithmetique), puis saturation a la plage Q2.30 avec CLIP. */
+static inline int64_t mul_q30(int64_t a, int64_t b)
+{
+    __int128 prod = (__int128)a * (__int128)b;
+    return sat_q30((int64_t)(prod / Q30_ONE));
 }
 
 static void at2150_init_luts(void)
@@ -91,11 +119,15 @@ static void at2150_init_luts(void)
 
     const double fs = (double)AUDIO_FREQ;
     const double ratio = 12000.0 / 40.0;
+    const double one = (double)Q30_ONE;   /* 2^30 */
 
     for (int r = 0; r < 16; r++) {
         double Q = 0.5 + 3.5 * ((double)r / 15.0);
         double k = 1.0 / Q;
-        svf_lut_k[r] = clamp_q23((int64_t)llround(k * (double)Q23_ONE));
+        /* k = 2,000 a r=0 : representable exactement en Q2.30 (plage ±4),
+         * sans saturation (spec 5.3/5.6, decision 2). Stockage au plus
+         * proche (llround), spec 5.6. */
+        svf_lut_k[r] = clamp_q30((int64_t)llround(k * one));
 
         for (int c = 0; c < 128; c++) {
             /* Spec 5.2: fc(c) = 40 * (12000/40)^(c/127), c in [0,127] */
@@ -105,9 +137,9 @@ static void at2150_init_luts(void)
             double a2 = g * a1;
             double a3 = g * a2;
 
-            svf_lut_a1[c][r] = clamp_q23((int64_t)llround(a1 * (double)Q23_ONE));
-            svf_lut_a2[c][r] = clamp_q23((int64_t)llround(a2 * (double)Q23_ONE));
-            svf_lut_a3[c][r] = clamp_q23((int64_t)llround(a3 * (double)Q23_ONE));
+            svf_lut_a1[c][r] = clamp_q30((int64_t)llround(a1 * one));
+            svf_lut_a2[c][r] = clamp_q30((int64_t)llround(a2 * one));
+            svf_lut_a3[c][r] = clamp_q30((int64_t)llround(a3 * one));
         }
     }
 
@@ -120,28 +152,36 @@ static inline int16_t at2150_process_sample(int16_t ym_sample,
                                             uint8_t resonance,
                                             uint8_t volume)
 {
-    int32_t x = ((int32_t)ym_sample) << 7;
+    /* Spec rev 0.2 section 5.7 (conversion d'entree documentee, validee par
+     * le proprietaire) : le mix YM2149 est unipolaire (0..32767). En Q2.30,
+     * x = ym_sample << 14 conserve le point de fonctionnement ~0,5 pleine
+     * echelle de l'ancien x = ym_sample << 7 en Q1.23 — sans quoi le signal
+     * serait a ~0,004 FS et aucune saturation (donc CLIP) ne se produirait
+     * jamais. Le bypass n'est pas modifie (spec 3.3). */
+    int64_t x = ((int64_t)ym_sample) << 14;
 
     /* Bound cutoff to valid LUT range (0..127) for safety */
     uint8_t c = cutoff & 0x7f;
     uint8_t r = resonance & 0x0f;
 
-    int32_t a1 = svf_lut_a1[c][r];
-    int32_t a2 = svf_lut_a2[c][r];
-    int32_t a3 = svf_lut_a3[c][r];
-    int32_t k  = svf_lut_k[r];
+    int64_t a1 = svf_lut_a1[c][r];
+    int64_t a2 = svf_lut_a2[c][r];
+    int64_t a3 = svf_lut_a3[c][r];
+    int64_t k  = svf_lut_k[r];
 
-    int32_t ic1eq = at2150_state.ic1eq;
-    int32_t ic2eq = at2150_state.ic2eq;
+    int64_t ic1eq = at2150_state.ic1eq;
+    int64_t ic2eq = at2150_state.ic2eq;
 
-    int32_t v3 = clamp_q23((int64_t)x - (int64_t)ic2eq);
-    int32_t v1 = clamp_q23((int64_t)mul_q23(a1, ic1eq) + (int64_t)mul_q23(a2, v3));
-    int32_t v2 = clamp_q23((int64_t)ic2eq + (int64_t)mul_q23(a2, ic1eq) + (int64_t)mul_q23(a3, v3));
+    /* Spec 5.6 figee : saturation apres chaque produit (dans mul_q30), puis
+     * sur v1/v2/v3 et les mises a jour d'etat. */
+    int64_t v3 = sat_q30(x - ic2eq);
+    int64_t v1 = sat_q30(mul_q30(a1, ic1eq) + mul_q30(a2, v3));
+    int64_t v2 = sat_q30(ic2eq + mul_q30(a2, ic1eq) + mul_q30(a3, v3));
 
-    at2150_state.ic1eq = clamp_q23(((int64_t)v1 << 1) - (int64_t)ic1eq);
-    at2150_state.ic2eq = clamp_q23(((int64_t)v2 << 1) - (int64_t)ic2eq);
+    at2150_state.ic1eq = sat_q30(2 * v1 - ic1eq);
+    at2150_state.ic2eq = sat_q30(2 * v2 - ic2eq);
 
-    int32_t y;
+    int64_t y;
     switch (mode) {
         case AT2150_MODE_LP:
             y = v2;
@@ -150,30 +190,35 @@ static inline int16_t at2150_process_sample(int16_t ym_sample,
             y = v1;
             break;
         case AT2150_MODE_HP:
-            y = clamp_q23((int64_t)x - (int64_t)mul_q23(k, v1) - (int64_t)v2);
+            /* HP = x - k*v1 - v2, avec k = 1/Q non sature (k = 2,000 a
+             * r=0, spec 5.3/5.6). */
+            y = sat_q30(x - mul_q30(k, v1) - v2);
             break;
         default:
             y = v2;
             break;
     }
 
-    /* Spec 4.10: makeup gain post-filtre, gain(v) = v/64.
-     * En Q1.23: gain_q23 = v << 17 (64 << 17 = Q23_ONE = gain unitaire).
-     * Appliqué sur le chemin filtré uniquement ; arrondi vers zéro via
-     * mul_q23, puis saturation de sortie (spec 5.6). Saturation nominale
-     * à forte résonance + fort volume : comportement attendu, non corrigé. */
-    int32_t gain_q23 = ((int32_t)(volume & 0x7f)) << 17;
-    y = mul_q23(y, gain_q23);
+    /* Spec 4.10 : makeup gain post-filtre, gain(v) = v/64, chemin filtre
+     * uniquement. En Q2.30 : gain_q30 = v << 24 (64 << 24 = 2^30 = 1,0) ;
+     * v=127 -> ~x1,98, representable sans saturation (plage ±4, decision 2).
+     * Troncature vers zero via mul_q30, saturation de sortie ci-dessous. */
+    int64_t gain_q30 = ((int64_t)(volume & 0x7f)) << 24;
+    y = mul_q30(y, gain_q30);
 
-    int32_t out = y >> 7;
-    if (out > 32767) out = 32767;
-    if (out < -32768) out = -32768;
+    /* Conversion de sortie : y >> 14 (equivalent de l'ancien >> 7 en Q1.23),
+     * saturee vers int16 ; la saturation de sortie positionne CLIP (4.5). */
+    int64_t out = y >> 14;
+    if (out > 32767) { out = 32767; at2150_state.clip = 1; }
+    if (out < -32768) { out = -32768; at2150_state.clip = 1; }
     return (int16_t)out;
 }
 
 #endif /* STONSYNTH_HAS_SDL2 */
 
-/* Reset AT2150A state (called on hardware reset) */
+/* Reset AT2150A state (called on hardware reset) — spec rev 0.2 section 3.2
+ * (valeurs figees) : CTRL=0, CUTOFF=80, RESONANCE=0, VOLUME=64, integrateurs
+ * vides, CLIP=0. */
 void at2150_reset(void)
 {
     at2150_state.ctrl      = 0; /* EN = 0 (bypass), MODE = 0 (LP) */
@@ -181,9 +226,10 @@ void at2150_reset(void)
      * un passe-bas y est quasi inaudible (-41 dB). Défaut audible dans
      * les 3 modes (LP -1,5 dB, BP/HP -10 dB sur une carrée 440 Hz). */
     at2150_state.cutoff    = AT2150_DEFAULT_CUTOFF;
-    at2150_state.resonance = 0;
+    at2150_state.resonance = AT2150_DEFAULT_RESONANCE;
     at2150_state.volume    = AT2150_DEFAULT_VOLUME; /* 64 = gain unitaire */
     at2150_state.prev_en   = 0;
+    at2150_state.clip      = 0;
     at2150_state.ic1eq     = 0;
     at2150_state.ic2eq     = 0;
 }
@@ -261,8 +307,14 @@ static void ym_envelope_reset(void)
     }
 
     if (!(shape & 0x08)) {
+        /* CONT=0 : course unique puis maintien au niveau final de la course.
+         * Les bits ALT/HOLD sont ignores (spec rev 0.2 section 3.6) :
+         * formes 0x0-0x3 -> maintien a 0, formes 0x4-0x7 -> maintien au
+         * niveau max (31). env_alt doit donc rester a 0 (le mettre a 1 pour
+         * les formes 0x4-0x7 les faisait redescendre a 0 : non-conformite
+         * de la revue du 20/12/2026). */
         ym_state.env_hold = 1;
-        ym_state.env_alt = (shape & 0x04) ? 1 : 0;
+        ym_state.env_alt = 0;
     } else {
         ym_state.env_hold = (shape & 0x01) ? 1 : 0;
         ym_state.env_alt  = (shape & 0x02) ? 1 : 0;
@@ -284,7 +336,11 @@ static void ym_step_250khz(void)
     for (int ch = 0; ch < 3; ch++) {
         uint32_t p = (period[ch] == 0) ? 1 : period[ch];
         ym_state.tone_cnt[ch]++;
-        if (ym_state.tone_cnt[ch] >= p * 2) {
+        /* Spec rev 0.2 section 3.6 (manuel Yamaha YM2149) : fT = fMaster/(16*TP).
+         * A 250 kHz (fMaster/8), la demi-periode fait TP pas : bascule tous
+         * les TP pas, periode complete 2*TP pas -> fT = 125000/TP.
+         * (L'ancienne condition >= p*2 donnait 62500/TP, un octave trop bas.) */
+        if (ym_state.tone_cnt[ch] >= p) {
             ym_state.tone_cnt[ch] = 0;
             ym_state.tone_out[ch] ^= 1;
         }
@@ -293,6 +349,8 @@ static void ym_step_250khz(void)
     uint32_t nper = Snd.YM_NoiseControl & 0x1f;
     if (nper == 0) nper = 1;
     ym_state.noise_cnt++;
+    /* Spec rev 0.2 section 3.6 : fN = fMaster/(16*NP) -> avancement du LFSR
+     * tous les 2*NP pas a 250 kHz. nper*2 est CORRECT, ne pas modifier. */
     if (ym_state.noise_cnt >= nper * 2) {
         ym_state.noise_cnt = 0;
         uint32_t bit = ((ym_state.noise_lfsr >> 0) ^ (ym_state.noise_lfsr >> 3)) & 1;
@@ -303,7 +361,11 @@ static void ym_step_250khz(void)
     uint32_t eper = ((Snd.YM_Envelope_crse_period & 0xff) << 8) | (Snd.YM_Envelope_fine_period & 0xff);
     if (eper == 0) eper = 1;
     ym_state.env_cnt++;
-    if (ym_state.env_cnt >= eper * 2) {
+    /* Spec rev 0.2 section 3.6 (manuel Yamaha YM2149) : fE = fMaster/(256*EP).
+     * A 250 kHz, un pas d'enveloppe tous les EP pas, 32 pas par cycle ->
+     * fE = 250000/(32*EP) = fMaster/(256*EP).
+     * (L'ancienne condition >= eper*2 donnait fMaster/(512*EP).) */
+    if (ym_state.env_cnt >= eper) {
         ym_state.env_cnt = 0;
         if (!ym_state.env_holding) {
             ym_state.env_step++;
@@ -492,13 +554,27 @@ static void ym_reset_for_capture(void)
 
 uint16_t at2150_read_w(uint32_t offset)
 {
+    /* Cookie matériel AT25 (spec rev 0.2 section 4.9, figé) : registre
+     * COOKIE en lecture seule, 4 octets à base+$10..$13, ASCII "AT25".
+     * Le « 0 si absent » est garanti par le câblage de la fenêtre MMIO
+     * (at2150_mmio_read, spec 4.1), pas ici. */
+    if (offset >= AT2150_REG_COOKIE && offset < AT2150_REG_COOKIE + 4)
+        return (uint16_t)(uint8_t)AT2150_COOKIE_STR[offset - AT2150_REG_COOKIE];
+
     switch (offset) {
         case AT2150_REG_ID:        return (uint16_t)AT2150_ID_VALUE;
         case AT2150_REG_REV:       return (uint16_t)AT2150_REV_VALUE;
         case AT2150_REG_CTRL:      return (uint16_t)(at2150_state.ctrl & 0x07);
         case AT2150_REG_CUTOFF:    return (uint16_t)at2150_state.cutoff;
         case AT2150_REG_RESONANCE: return (uint16_t)(at2150_state.resonance & 0x0f);
-        case AT2150_REG_STATUS:    return (uint16_t)(at2150_state.ctrl & AT2150_CTRL_EN_MASK);
+        case AT2150_REG_STATUS: {
+            /* Spec rev 0.2 section 4.5 (fige) : bit0 = EN (miroir CTRL.EN),
+             * bit1 = CLIP sticky (auto-efface par CETTE lecture), bits 7-2 = 0. */
+            uint16_t s = (uint16_t)((at2150_state.ctrl & AT2150_CTRL_EN_MASK)
+                                    | (at2150_state.clip ? AT2150_STATUS_CLIP_MASK : 0));
+            at2150_state.clip = 0;
+            return s;
+        }
         case AT2150_REG_VOLUME:    return (uint16_t)at2150_state.volume;
         default:                   return 0x0000;
     }
@@ -550,24 +626,18 @@ void at2150_write_w(uint32_t offset, uint16_t val)
  * 4. Historical YM2149 Hardware Register emulation ($FF8800-$FF8803)
  * ============================================================================ */
 
-/* AT2150A extension registers are reached through the classic YM ports:
- * writing a select value of 16+k to $FF8800 selects AT2150 register k
- * (16-bit registers at byte offsets 2*k). A plain YM2149 only decodes 4
- * address bits and wraps, which is what makes the detection possible. */
-#define AT2150_SELECT_BASE 16
-#define AT2150_SELECT_COUNT 8
-
-static int at2150_reg_selected(void)
-{
-    return at2150_present
-        && YM_select >= AT2150_SELECT_BASE
-        && YM_select < AT2150_SELECT_BASE + AT2150_SELECT_COUNT;
-}
+/* ---------------------------------------------------------------------------
+ * AT2150A spec rev 0.2, section 3.1 (decision 1, figee) : les ports YM
+ * historiques $FF8800/$FF8802 ne donnent acces a AUCUN registre AT2150.
+ * Le selecteur est decode sur 4 bits comme sur un YM2149 historique, TOUJOURS
+ * (meme si at2150_present = 1, meme en bypass) : les valeurs 16..23 aliasent
+ * les registres YM 0..7. L'acces a l'extension se fait exclusivement via la
+ * fenetre MMIO independante $FF8900 (at2150_read_w/at2150_write_w, cablee dans
+ * stonxcpu/iotab.c) et la detection par le cookie matériel AT25 (spec 4.9).
+ * ------------------------------------------------------------------------- */
 
 B LOAD_B_ff8800(void)
 {
-    if (at2150_reg_selected())
-        return (B)(at2150_read_w((YM_select - AT2150_SELECT_BASE) * 2) & 0xff);
     switch (YM_select & 15)
     {
         case 0:  return Snd.YM_ChannelA.finetune;
@@ -602,11 +672,12 @@ void STORE_B_ff8801(B v) { UNUSED(v); }
  *
  * If the environment variable STONSYNTH_YM_TRACE names a file, each data
  * write ($FF8802) appends one line "W <select> <value>" to it (select is
- * the raw $FF8800 value; YM2149 registers are 0..15, AT2150A extension
- * registers are 16..23). The file is fflush()ed after each line so a test
- * can read it while the emulator keeps running. This gives automated tests
- * a complete, ordered record of the register writes made by the emulated
- * 68000 program, without the interactive console.
+ * the raw $FF8800 value; YM2149 registers are 0..15, values 16..23 wrap to
+ * 0..7 like on a historical YM2149 — spec rev 0.2 section 3.1: no AT2150
+ * register is reachable from these ports). The file is fflush()ed after
+ * each line so a test can read it while the emulator keeps running. This
+ * gives automated tests a complete, ordered record of the register writes
+ * made by the emulated 68000 program, without the interactive console.
  * ------------------------------------------------------------------------- */
 static FILE *ym_trace_file(void)
 {
@@ -673,12 +744,15 @@ void STORE_B_ff8802(B v)
 
     ym_trace_write((unsigned int)YM_select, (unsigned int)(uint8_t)v);
 
-    if (at2150_reg_selected()) {
-        /* cast through uint8_t: B is plain char (signed on some targets) */
-        at2150_write_w((YM_select - AT2150_SELECT_BASE) * 2, (uint16_t)(uint8_t)v);
-    } else {
-        ym_write_reg_unlocked((uint8_t)(YM_select & 15), (uint8_t)v);
-    }
+    /* Spec rev 0.2 section 3.1: selectors always wrap to 4 bits like a
+     * historical YM2149 — no AT2150 register is reachable here, whatever
+     * at2150_present is. AT2150 registers are accessed only through the
+     * independent MMIO window ($FF8900) via at2150_read_w/at2150_write_w.
+     *
+     * Double-lock fix (spec 6.2): at2150_write_w() is no longer called
+     * under this lock — it takes the SDL audio lock itself, so each MMIO
+     * transaction holds the lock exactly once. */
+    ym_write_reg_unlocked((uint8_t)(YM_select & 15), (uint8_t)v);
 
 #ifdef STONSYNTH_HAS_SDL2
     if (ym_state.dev != 0) {
@@ -688,6 +762,74 @@ void STORE_B_ff8802(B v)
 }
 
 void STORE_B_ff8803(B v) { UNUSED(v); }
+
+/* ============================================================================
+ * 4 bis. Fenêtre MMIO indépendante AT2150A $FF8900-$FF8913 (spec rev 0.2,
+ * sections 4.1/4.2/4.9, valeurs figées) : accès 68000 par MOVE.B, registres
+ * aux offsets pairs, cookie AT25 en 4 octets à +$10..+$13.
+ *
+ * Comportement sans AT2150 présent (spec 4.1, figé) : lectures -> 0, JAMAIS
+ * de bus error ; écritures ignorées. Le gating est fait ici (câblage machine) :
+ * at2150_read_w/at2150_write_w restent l'interface hôte du chip.
+ * ========================================================================== */
+
+static B at2150_mmio_read(unsigned int off)
+{
+    if (!at2150_present)
+        return 0;                       /* spec 4.1 : retour 0, pas de bus error */
+    if (off >= 0x10 && off <= 0x13)
+        return (B)(at2150_read_w(AT2150_REG_COOKIE + (off - 0x10)) & 0xff);
+    if (off & 1)
+        return 0;                       /* offsets impairs : lecture 0 (4.2) */
+    return (B)(at2150_read_w(off) & 0xff);
+}
+
+static void at2150_mmio_write(unsigned int off, B v)
+{
+    if (!at2150_present)
+        return;                         /* spec 4.1 : écritures ignorées */
+    if (off >= 0x10 && off <= 0x13)
+        return;                         /* COOKIE en lecture seule (4.9) */
+    if (off & 1)
+        return;                         /* offsets impairs : ignorés (4.2) */
+    /* Trace de test : « M <offset> <valeur> » dans le même fichier que la
+     * trace YM (STONSYNTH_YM_TRACE), pour les tests automatisés. */
+    {
+        FILE *f = ym_trace_file();
+        if (f != NULL) {
+            fprintf(f, "M %u %u\n", off, (unsigned int)(uint8_t)v);
+            fflush(f);
+        }
+    }
+    /* Un seul verrou par transaction : at2150_write_w prend le verrou SDL
+     * lui-même (spec 6.2, correctif C1 du double verrouillage). */
+    at2150_write_w(off, (uint16_t)(uint8_t)v);
+}
+
+#define AT2150_MMIO_BYTE(h, l)                                                \
+    B LOAD_B_ff89##h##l(void) { return at2150_mmio_read(0x##h##l); }         \
+    void STORE_B_ff89##h##l(B v) { at2150_mmio_write(0x##h##l, v); }
+
+AT2150_MMIO_BYTE(0, 0)
+AT2150_MMIO_BYTE(0, 1)
+AT2150_MMIO_BYTE(0, 2)
+AT2150_MMIO_BYTE(0, 3)
+AT2150_MMIO_BYTE(0, 4)
+AT2150_MMIO_BYTE(0, 5)
+AT2150_MMIO_BYTE(0, 6)
+AT2150_MMIO_BYTE(0, 7)
+AT2150_MMIO_BYTE(0, 8)
+AT2150_MMIO_BYTE(0, 9)
+AT2150_MMIO_BYTE(0, a)
+AT2150_MMIO_BYTE(0, b)
+AT2150_MMIO_BYTE(0, c)
+AT2150_MMIO_BYTE(0, d)
+AT2150_MMIO_BYTE(0, e)
+AT2150_MMIO_BYTE(0, f)
+AT2150_MMIO_BYTE(1, 0)
+AT2150_MMIO_BYTE(1, 1)
+AT2150_MMIO_BYTE(1, 2)
+AT2150_MMIO_BYTE(1, 3)
 
 /* ============================================================================
  * 5. Builtin test routines & deterministic PCM capture
@@ -737,6 +879,187 @@ void ym_audio_test(void)
     SDL_Delay(250);
     ym_write_reg(8, 0x00);
     ym_write_reg(7, 0xFF);
+#else
+    fprintf(stderr, "STonSynth: audio disabled (rebuild with -DSTONSYNTH_ENABLE_AUDIO=ON)\n");
+#endif
+}
+
+/* ----------------------------------------------------------------------------
+ * Baseline YM2149 normative (spec rev 0.2 section 3.6) : test deterministe
+ * des divideurs tone/bruit/enveloppe et balayage des 16 formes d'enveloppe.
+ *
+ * N'ouvre PAS le device audio SDL et n'appelle pas ym_audio_init_once() :
+ * le pas d'horloge 250 kHz est avance a la main, sans callback concurrent.
+ * Commande shell : « ymbaseline ». Lignes produit : « YMBASELINE PASS|FAIL
+ * <nom> [detail] » puis « YMBASELINE DONE <ok>/<total> ».
+ * ------------------------------------------------------------------------- */
+
+#ifdef STONSYNTH_HAS_SDL2
+
+/* Modele de reference INDEPENDANT de l'implementation : niveau d'enveloppe
+ * attendu apres n pas d'enveloppe (n = 0 : etat initial), derive des formes
+ * fermées de la table normative spec rev 0.2 section 3.6. */
+static int ym_ref_env_level(int shape, int n)
+{
+    switch (shape) {
+    case 0x0: case 0x1: case 0x2: case 0x3: case 0x9: /* descente, tenue a 0 */
+        return n <= 31 ? 31 - n : 0;
+    case 0x4: case 0x5: case 0x6: case 0x7: case 0xD: /* montee, tenue a 31 */
+        return n <= 31 ? n : 31;
+    case 0x8:                                         /* descentes repetees */
+        return 31 - (n % 32);
+    case 0xA: {                                       /* triangle descendant */
+        int ph = n % 64;
+        return ph <= 31 ? 31 - ph : ph - 32;
+    }
+    case 0xB:                                         /* descente puis tenue a 31 */
+        return n <= 31 ? 31 - n : 31;
+    case 0xC:                                         /* montees repetees */
+        return n % 32;
+    case 0xE: {                                       /* triangle montant */
+        int ph = n % 64;
+        return ph <= 31 ? ph : 63 - ph;
+    }
+    case 0xF:                                         /* montee puis tenue a 0 */
+        return n <= 31 ? n : 0;
+    }
+    return -1;
+}
+
+static void ym_baseline_reset_clock_state(void)
+{
+    for (int ch = 0; ch < 3; ch++) {
+        ym_state.tone_cnt[ch] = 0;
+        ym_state.tone_out[ch] = 0;
+    }
+    ym_state.noise_cnt  = 0;
+    ym_state.noise_lfsr = 1;
+    ym_state.noise_out  = 0;
+    ym_state.env_cnt    = 0;
+    ym_state.clock_accum = 0.0;
+    Snd.YM_ChannelA.finetune = 0xff; Snd.YM_ChannelA.crsetune = 0x0f;
+    Snd.YM_ChannelB.finetune = 0xff; Snd.YM_ChannelB.crsetune = 0x0f;
+    Snd.YM_ChannelC.finetune = 0xff; Snd.YM_ChannelC.crsetune = 0x0f;
+    Snd.YM_NoiseControl = 0;
+    Snd.YM_Envelope_fine_period = 1;
+    Snd.YM_Envelope_crse_period = 0;
+    Snd.YM_Envelope_shape = 0;
+}
+
+#endif /* STONSYNTH_HAS_SDL2 */
+
+void ym_baseline_test(void)
+{
+#ifdef STONSYNTH_HAS_SDL2
+    int pass = 0, total = 0;
+
+#define YM_CHECK(name, cond, fmt, ...) do {                                 \
+        total++;                                                            \
+        if (cond) { pass++; ec_stderr("YMBASELINE PASS %s\n", name); }      \
+        else { ec_stderr("YMBASELINE FAIL %s " fmt "\n", name, __VA_ARGS__); } \
+    } while (0)
+
+    /* --- Divideur tone : fT = fMaster/(16*TP) = 125000/TP a 250 kHz --- */
+    ym_baseline_reset_clock_state();
+    Snd.YM_ChannelA.finetune = 0xDE;  /* TP = 478 */
+    Snd.YM_ChannelA.crsetune = 0x01;
+    {
+        int toggle_step[8] = {0}, ntoggle = 0, prev = 0;
+        for (int k = 1; k <= 2000; k++) {
+            ym_step_250khz();
+            if (ym_state.tone_out[0] != prev) {
+                prev = ym_state.tone_out[0];
+                if (ntoggle < 8) toggle_step[ntoggle] = k;
+                ntoggle++;
+            }
+        }
+        /* Bascules attendues aux pas 478, 956, 1434, 1912 (demi-periode =
+         * TP pas) -> fT = 250000/956 = 261,5 Hz pour TP=478. */
+        YM_CHECK("tone TP=478 bascules aux pas 478/956/1434/1912",
+                 ntoggle == 4 && toggle_step[0] == 478 && toggle_step[1] == 956
+                 && toggle_step[2] == 1434 && toggle_step[3] == 1912,
+                 "(ntoggle=%d premiers pas=%d,%d,%d,%d)",
+                 ntoggle, toggle_step[0], toggle_step[1], toggle_step[2], toggle_step[3]);
+    }
+
+    /* TP = 0 traite comme TP = 1 : bascule a chaque pas. */
+    ym_baseline_reset_clock_state();
+    Snd.YM_ChannelA.finetune = 0;
+    Snd.YM_ChannelA.crsetune = 0;
+    {
+        int ntoggle = 0, prev = 0;
+        for (int k = 1; k <= 10; k++) {
+            ym_step_250khz();
+            if (ym_state.tone_out[0] != prev) { prev = ym_state.tone_out[0]; ntoggle++; }
+        }
+        YM_CHECK("tone TP=0 -> TP=1 (bascule a chaque pas)", ntoggle == 10,
+                 "(ntoggle=%d)", ntoggle);
+    }
+
+    /* --- Divideur bruit : fN = fMaster/(16*NP), LFSR tous les 2*NP pas --- */
+    ym_baseline_reset_clock_state();
+    Snd.YM_NoiseControl = 3;  /* NP = 3 -> avancement tous les 6 pas */
+    {
+        int nadv = 0, first = 0;
+        for (int k = 1; k <= 60; k++) {
+            ym_step_250khz();
+            if (ym_state.noise_cnt == 0) { if (!first) first = k; nadv++; }
+        }
+        YM_CHECK("bruit NP=3 avance tous les 6 pas (10 avances en 60 pas)",
+                 nadv == 10 && first == 6, "(nadv=%d first=%d)", nadv, first);
+    }
+
+    /* --- Divideur enveloppe : fE = fMaster/(256*EP) --- */
+    ym_baseline_reset_clock_state();
+    Snd.YM_Envelope_fine_period = 100;  /* EP = 100 */
+    Snd.YM_Envelope_shape = 0x8;        /* CONT=1 sans HOLD : pas continus */
+    ym_envelope_reset();
+    {
+        for (int k = 1; k <= 100; k++) ym_step_250khz();
+        int step_at_100 = ym_state.env_step;
+        for (int k = 101; k <= 350; k++) ym_step_250khz();
+        YM_CHECK("enveloppe EP=100 : 1 pas tous les 100 pas d'horloge",
+                 step_at_100 == 1 && ym_state.env_step == 3,
+                 "(env_step a 100=%d, a 350=%d)", step_at_100, ym_state.env_step);
+    }
+
+    /* Cycle complet = 32 pas d'enveloppe : EP=1 -> boucle au pas 32. */
+    ym_baseline_reset_clock_state();
+    Snd.YM_Envelope_shape = 0x8;
+    ym_envelope_reset();
+    {
+        for (int k = 1; k <= 32; k++) ym_step_250khz();
+        YM_CHECK("enveloppe EP=1 : cycle de 32 pas (fE = fMaster/256)",
+                 ym_state.env_step == 0 && ym_state.env_cnt == 0,
+                 "(env_step=%d env_cnt=%d)", ym_state.env_step, ym_state.env_cnt);
+    }
+
+    /* --- Balayage des 16 formes d'enveloppe (EP=1, 200 pas compares) --- */
+    for (int shape = 0; shape < 16; shape++) {
+        char name[64];
+        int mismatches = 0, first_bad = -1;
+        ym_baseline_reset_clock_state();
+        Snd.YM_Envelope_shape = shape;
+        ym_envelope_reset();
+        if (ym_envelope_level() != ym_ref_env_level(shape, 0)) {
+            mismatches++; first_bad = 0;
+        }
+        for (int k = 1; k <= 200; k++) {
+            ym_step_250khz();
+            int got = ym_envelope_level();
+            int want = ym_ref_env_level(shape, k);
+            if (got != want) {
+                if (mismatches == 0) first_bad = k;
+                mismatches++;
+            }
+        }
+        snprintf(name, sizeof(name), "enveloppe forme 0x%X", shape);
+        YM_CHECK(name, mismatches == 0,
+                 "(%d divergences, premiere au pas %d)", mismatches, first_bad);
+    }
+
+    ec_stderr("YMBASELINE DONE %d/%d\n", pass, total);
+#undef YM_CHECK
 #else
     fprintf(stderr, "STonSynth: audio disabled (rebuild with -DSTONSYNTH_ENABLE_AUDIO=ON)\n");
 #endif
@@ -855,6 +1178,154 @@ int at2150_capture_mode_raw(const char *path,
 #endif
 }
 
+
+/* ----------------------------------------------------------------------------
+ * Captures de référence PCM (spec rev 0.2 section 7.3, chantier C5) :
+ * formes d'enveloppe paramétrable et bascule de MODE sans reset d'intégrateurs.
+ * ------------------------------------------------------------------------- */
+
+#ifdef STONSYNTH_HAS_SDL2
+
+/* Rend le programme de notes standard dans f (identique à
+ * at2150_capture_mode_raw : 4 notes 478/379/319/239 de 220 ms + queue de
+ * 250 ms, EP = 0x0700, volume enveloppe). shape = forme d'enveloppe écrite
+ * dans le registre 13 à chaque note. Si switch_at >= 0, le MODE bascule
+ * LP -> HP à l'échantillon switch_at SANS toucher EN ni les intégrateurs
+ * (transition de MODE, spec rev 0.2 section 4.4). L'état du filtre est
+ * porté par at2150_state.ctrl, positionné par l'appelant. */
+static int render_std_program(FILE *f, uint8_t shape, long switch_at)
+{
+    static const uint16_t notes[4] = { 478, 379, 319, 239 };
+    int16_t buf[1024];
+    long pos = 0;
+    const int note_samples = (AUDIO_FREQ * 220) / 1000;
+    const int tail_samples = (AUDIO_FREQ * 250) / 1000;
+
+    ym_write_reg_unlocked(7, 0xFE);
+    ym_write_reg_unlocked(8, 0x10);
+    ym_write_reg_unlocked(11, 0x00);
+    ym_write_reg_unlocked(12, 0x07);
+
+    for (int i = 0; i < 4; i++) {
+        uint16_t p = notes[i];
+        ym_write_reg_unlocked(0, (uint8_t)(p & 0xFF));
+        ym_write_reg_unlocked(1, (uint8_t)((p >> 8) & 0x0F));
+        ym_write_reg_unlocked(13, shape);
+
+        int rem = note_samples;
+        while (rem > 0) {
+            if (switch_at >= 0 && pos == switch_at) {
+                /* Bascule de MODE : read-modify-write de CTRL préservant EN,
+                 * aucun reset des intégrateurs (spec 4.4). */
+                at2150_state.ctrl = (uint8_t)((at2150_state.ctrl & ~AT2150_CTRL_MODE_MASK)
+                                              | (AT2150_MODE_HP << AT2150_CTRL_MODE_SHIFT));
+                switch_at = -1;
+            }
+            int chunk = rem > 1024 ? 1024 : rem;
+            if (switch_at >= 0 && pos < switch_at && pos + chunk > switch_at)
+                chunk = (int)(switch_at - pos);   /* ne pas depasser la bascule */
+            ym_render_samples(buf, chunk);
+            fwrite(buf, sizeof(int16_t), (size_t)chunk, f);
+            pos += chunk;
+            rem -= chunk;
+        }
+    }
+
+    ym_write_reg_unlocked(8, 0x00);
+    ym_write_reg_unlocked(7, 0xFF);
+    int rem = tail_samples;
+    while (rem > 0) {
+        int chunk = rem > 1024 ? 1024 : rem;
+        ym_render_samples(buf, chunk);
+        fwrite(buf, sizeof(int16_t), (size_t)chunk, f);
+        pos += chunk;
+        rem -= chunk;
+    }
+    return 0;
+}
+
+#endif /* STONSYNTH_HAS_SDL2 */
+
+/* Capture bypass du programme standard avec une forme d'enveloppe donnée
+ * (vecteur de référence des 16 formes, spec 7.3). */
+int at2150_capture_shape_raw(const char *path, uint8_t shape)
+{
+#ifdef STONSYNTH_HAS_SDL2
+    FILE *f;
+    ym_audio_init_once();
+    if (ym_state.dev != 0) {
+        SDL_PauseAudioDevice(ym_state.dev, 1);
+        SDL_LockAudioDevice(ym_state.dev);
+    }
+    ym_reset_for_capture();
+    at2150_reset(); /* CTRL.EN = 0 -> bypass strict (spec 3.3) */
+
+    f = fopen(path, "wb");
+    if (!f) {
+        if (ym_state.dev != 0) {
+            SDL_UnlockAudioDevice(ym_state.dev);
+            SDL_PauseAudioDevice(ym_state.dev, 0);
+        }
+        return -1;
+    }
+    render_std_program(f, shape & 0x0f, -1);
+    fclose(f);
+
+    if (ym_state.dev != 0) {
+        SDL_UnlockAudioDevice(ym_state.dev);
+        SDL_PauseAudioDevice(ym_state.dev, 0);
+    }
+    return 0;
+#else
+    (void)path; (void)shape;
+    return -1;
+#endif
+}
+
+/* Capture filtrée (LP puis bascule vers HP à l'échantillon switch_at, sans
+ * reset d'intégrateurs) du programme standard — vecteur de référence des
+ * transitions de MODE (spec 7.3). */
+int at2150_capture_modeswitch_raw(const char *path, uint8_t cutoff,
+                                  uint8_t resonance, uint8_t volume,
+                                  long switch_at)
+{
+#ifdef STONSYNTH_HAS_SDL2
+    FILE *f;
+    ym_audio_init_once();
+    if (ym_state.dev != 0) {
+        SDL_PauseAudioDevice(ym_state.dev, 1);
+        SDL_LockAudioDevice(ym_state.dev);
+    }
+    ym_reset_for_capture();
+    at2150_reset();
+
+    at2150_state.resonance = (uint8_t)(resonance & 0x0fu);
+    at2150_state.cutoff    = (uint8_t)(cutoff & 0x7fu);
+    at2150_state.volume    = (uint8_t)(volume & 0x7fu);
+    at2150_state.ctrl      = (uint8_t)(AT2150_CTRL_EN_MASK |
+                                       (AT2150_MODE_LP << AT2150_CTRL_MODE_SHIFT));
+
+    f = fopen(path, "wb");
+    if (!f) {
+        if (ym_state.dev != 0) {
+            SDL_UnlockAudioDevice(ym_state.dev);
+            SDL_PauseAudioDevice(ym_state.dev, 0);
+        }
+        return -1;
+    }
+    render_std_program(f, 0x09, switch_at);
+    fclose(f);
+
+    if (ym_state.dev != 0) {
+        SDL_UnlockAudioDevice(ym_state.dev);
+        SDL_PauseAudioDevice(ym_state.dev, 0);
+    }
+    return 0;
+#else
+    (void)path; (void)cutoff; (void)resonance; (void)volume; (void)switch_at;
+    return -1;
+#endif
+}
 
 int at2150_capture_ymtest_raw(const char *path, int enable_filter)
 {

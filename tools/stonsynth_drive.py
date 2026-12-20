@@ -12,9 +12,11 @@ variables d'environnement) :
   ce tube nommé et les pousse dans le ring buffer (machine/midi.c). Les
   tests écrivent les octets MIDI directement dans le FIFO.
 - **STONSYNTH_YM_TRACE=<fichier>** : chaque écriture $FF8802 ajoute une
-  ligne « W <select> <valeur> » (machine/audio.c), fflushée immédiatement.
-  Les tests relisent ce fichier pour vérifier les écritures de registres
-  faites par le programme 68000, dans l'ordre.
+  ligne « W <select> <valeur> » (machine/audio.c), fflushée immédiatement ;
+  chaque écriture dans la fenêtre MMIO AT2150 $FF8900-$FF8913 ajoute une
+  ligne « M <offset> <valeur> » (même fichier). Les tests relisent ce
+  fichier pour vérifier les écritures de registres faites par le programme
+  68000, dans l'ordre.
 - **-f <config>** : les commandes de démarrage (loadtos, loadprg, éventuels
   « at2150 present off ») sont exécutées au lancement, avant la boucle
   d'événements. Aucun input interactif n'est nécessaire ensuite.
@@ -50,6 +52,7 @@ except ImportError:
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 TRACE_RE = re.compile(r'^W (\d+) (\d+)$')
+MMIO_RE = re.compile(r'^M (\d+) (\d+)$')
 
 
 class StonSynth:
@@ -173,6 +176,26 @@ class StonSynth:
 
     def writes_since(self, mark):
         return self.trace_writes()[mark:]
+
+    def mmio_writes(self):
+        """Historique ordonné des écritures dans la fenêtre MMIO AT2150
+        $FF8900-$FF8913 : liste de (offset, valeur)."""
+        result = []
+        try:
+            with open(self.trace_path, 'r', errors='replace') as f:
+                for line in f:
+                    m = MMIO_RE.match(line.strip())
+                    if m:
+                        result.append((int(m.group(1)), int(m.group(2))))
+        except FileNotFoundError:
+            pass
+        return result
+
+    def mmio_mark(self):
+        return len(self.mmio_writes())
+
+    def mmio_since(self, mark):
+        return self.mmio_writes()[mark:]
 
     def ym_state(self):
         """État courant des registres YM (dernière écriture par registre).

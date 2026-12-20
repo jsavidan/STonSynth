@@ -41,14 +41,29 @@ History:
     * Switching unison on/off while notes are held changes nothing for the
       held notes; only subsequent Note Ons follow the new mode.
   See MIDISYN-UNISON-NOTES.md for the full design decisions.
+- v7 (chantier de conformite AT2150A spec rev 0.2, 20/12/2026) : l'acces au
+  filtre passe par la fenetre MMIO independante $FF8900 (MOVE.B directs,
+  offsets pairs) au lieu de l'alias des selecteurs YM 16-23 (supprime cote
+  emulateur, decision 1) ; detection au boot par le cookie materiel AT25
+  ($FF8910..$FF8913, 4 lectures, aucune ecriture) au lieu du sentinel par
+  wrapping ; CC75/CC76 en read-modify-write sur CTRL ($FF8904) preservant
+  l'autre champ. Mapping MIDI inchange (CC 7/71/74/75/76).
+- v8 (arbitrage proprietaire du 20/12/2026, suite au probe Hatari) : la sonde
+  cookie est PROTEGEE par un gestionnaire de bus error temporaire (vecteur
+  $08 sauvegarde/restaure) — sur un ST stock/Hatari sans AT2150, la lecture
+  de $FF8910 provoque un bus error ; le handler abandonne le frame
+  d'exception (restauration de la pile sauvegardee) et saute au chemin
+  YM2149. Le meme binaire fonctionne des lors sur STonSynth, MiST (modde ou
+  non) et ST stock. Detection toujours sans aucune ecriture MMIO.
 
-Chip detection principle: the YM2149 decodes only 4 register address bits,
-so selecting register 16 wraps to register 0. The AT2150A exposes its
-extension registers at select values 16..23 on the same $FF8800/$FF8802
-ports. We write a sentinel ($A5) in YM register 0, select 16 and read back:
-  - YM2149  -> reads register 0 -> $A5 (the sentinel)
-  - AT2150A -> reads its ID register -> $50 (AT2150_ID_VALUE)
-The same binary therefore works on both chips.
+Chip detection principle (v7, spec AT2150A rev 0.2 section 4.9, fige) : the
+AT2150A exposes a hardware COOKIE register in its independent MMIO window
+$FF8900 (4 bytes at $FF8910..$FF8913, read-only, ASCII "AT25"). We read the
+4 bytes and compare: present -> AT2150A path, absent (window reads 0, spec
+4.1, never a bus error) -> pure YM2149 path with NO MMIO write at all.
+No write is ever needed for detection, and the historical YM ports
+$FF8800/$FF8802 are never used to reach extension registers (spec 3.1:
+selectors always wrap to 4 bits like a plain YM2149).
 
 All strings are reached with lea label(pc),a0 (PC-relative, independent
 of the load base) and padded to even addresses (68000 word alignment).
@@ -97,6 +112,9 @@ class M68K:
     def lea(self, label, areg=0): self.rel(0x41fa | (areg << 9), label)  # lea label(pc),An
     def move_b_pcrel(self, label, dreg): self.rel(0x103a | (dreg << 9), label)
     def move_w_pcrel(self, label, dreg): self.rel(0x303a | (dreg << 9), label)
+    def move_l_pcrel(self, label, dreg): self.rel(0x203a | (dreg << 9), label)  # move.l label(pc),Dn
+    def store_l_pcrel(self, dreg, label):
+        self.lea(label, 0); self.w(0x2080 | dreg)                                 # move.l Dn,(a0)
     def store_b_pcrel(self, dreg, label):
         self.lea(label, 0); self.w(0x1080 | dreg)                   # move.b Dn,(a0)
     def store_w_pcrel(self, dreg, label):
@@ -133,6 +151,15 @@ class M68K:
     def ym_data_imm(self, v):
         self.w(0x13fc); self.w(v); self.l(0x00ff8802) # MOVE.B #v,$FF8802
     def ym_write(self, reg, d=1): self.ym_select(reg); self.ym_data(d)
+    # --- AT2150A independent MMIO window $FF8900 (spec rev 0.2, 4.1/4.2) ---
+    # Registres aux offsets pairs, acces par MOVE.B directs (plus de
+    # poignee de main selecteur/donnee). Cookie AT25 en +$10..+$13.
+    def mmio_read(self, dreg, addr):                         # move.b (addr).l,Dn
+        self.w(0x1039 | (dreg << 9)); self.l(addr)
+    def mmio_write(self, dreg, addr):                        # move.b Dn,(addr).l
+        self.w(0x13c0 | dreg); self.l(addr)
+    def mmio_write_imm(self, imm, addr):                     # move.b #imm,(addr).l
+        self.w(0x13fc); self.w(imm); self.l(addr)
     def cconws(self, msg_label):
         """GEMDOS Cconws (9): lea msg(pc),a0; move.l a0,-(sp);
         move.w #9,-(sp); trap #1; addq.l #6,sp"""
@@ -196,38 +223,80 @@ s.w(0x5c8f)              # addq.l #6,sp
 # --- Welcome message (GEMDOS Cconws, callable in user mode) ---
 s.cconws('msg_welcome')
 
-# --- Chip detection: YM2149 vs AT2150A ---
-# Sentinel in YM register 0 (channel A period low).
-s.ym_select(0)
-s.ym_data_imm(0xa5)
-# Select "register 16": wraps to reg 0 on a YM2149, selects the AT2150A
-# ID register on an AT2150A.
-s.ym_select(16)
-s.w(0x1039); s.l(0x00ff8800)       # move.b $ff8800,d0 (read back)
-s.cmpb(0x50, 0)                    # AT2150_ID_VALUE
-s.branch(0x6700, 'is_at2150')      # BEQ
-s.store_b_imm_pcrel(0,'chip_flag')  # chip flag: YM2149 (memoire, plus en d3)
-s.cconws('msg_ym')
-s.branch(0x6000, 'detect_done')
-s.label('is_at2150')
-s.store_b_imm_pcrel(1,'chip_flag')  # chip flag: AT2150A (memoire)
-# If CUTOFF reads 0 (bare-hardware power-on default = 40 Hz, inaudible LP),
-# raise it to the audible default; keep any user-set value otherwise.
-# Matches AT2150_DEFAULT_CUTOFF in at2150.h (7-bit: 0..127, fc=40·300^(c/127)).
-# EN (CTRL) is left untouched: bypass until CC76 or shell "at2150 on".
-AT2150_DEFAULT_CUTOFF = 80        # ≈ 1,4 kHz (fc=40·300^(c/127)) ; 0 = 40 Hz → LP inaudible
-s.ym_select(19)                                    # AT2150 CUTOFF
-s.w(0x1239); s.l(0x00ff8800)                       # move.b $ff8800,d1 (read)
-s.testb(1)                                         # tst.b d1
-s.branch(0x6600,'cutoff_ok')                       # bne: keep user value
-s.ym_select(19)
-s.ym_data_imm(AT2150_DEFAULT_CUTOFF)               # write default (select persists)
-s.label('cutoff_ok')
+# --- Chip detection: cookie matériel AT25 (spec rev 0.2 section 4.9, figé),
+# --- sonde PROTEGEE par gestionnaire de bus error (arbitrage propriétaire
+# --- du 20/12/2026) : sur un ST stock / Hatari sans AT2150, la lecture de
+# --- $FF8910 provoque un bus error (adresse non décodée — constaté par probe
+# --- Hatari). On installe un handler temporaire sur le vecteur $08 qui
+# --- abandonne le frame d'exception (restauration de la pile sauvegardée)
+# --- et saute au chemin YM2149. Le vecteur d'origine est restauré dans tous
+# --- les chemins. La détection reste non destructive : aucune écriture dans
+# --- la fenêtre MMIO, et le même binaire fonctionne sur STonSynth, MiST
+# --- (moddé ou non) et ST stock.
+# Fenêtre MMIO indépendante $FF8900 : 4 lectures octet en $FF8910..$FF8913,
+# comparaison à l'ASCII "AT25" ($41 $54 $32 $35). Sans AT2150 : bus error
+# (handler -> chemin YM2149) ou fenêtre qui lit 0 (spec 4.1) -> octet
+# différent -> chemin YM2149. Dans les deux cas : aucune écriture MMIO.
+AT2150_BASE   = 0x00FF8900
+REG_ID        = AT2150_BASE + 0x00
+REG_REV       = AT2150_BASE + 0x02
+REG_CTRL      = AT2150_BASE + 0x04
+REG_CUTOFF    = AT2150_BASE + 0x06
+REG_RESONANCE = AT2150_BASE + 0x08
+REG_STATUS    = AT2150_BASE + 0x0A
+REG_VOLUME    = AT2150_BASE + 0x0C
+REG_COOKIE    = AT2150_BASE + 0x10          # "AT25", 4 octets lecture seule
+
+# Sauvegarde du vecteur bus error ($08) et de la pile, installation du handler.
+s.w(0x2038); s.w(0x0008)                    # move.l $8.w,d0
+s.store_l_pcrel(0, 'old_buserr')            # move.l d0,old_buserr(pc)
+s.lea('saved_sp', 0); s.w(0x208f)           # move.l sp,(a0) -> saved_sp
+s.lea('buserr_handler', 0)                  # lea buserr_handler(pc),a0
+s.w(0x21c8); s.w(0x0008)                    # move.l a0,$8.w
+
+for i, byte in enumerate(b'AT25'):
+    s.mmio_read(0, REG_COOKIE + i)
+    s.cmpb(byte, 0)
+    s.branch(0x6600, 'detect_ym')           # BNE: octet different -> YM2149
+# Cookie présent : restaurer le vecteur puis chemin AT2150.
+s.move_l_pcrel('old_buserr', 0)             # move.l old_buserr(pc),d0
+s.w(0x21c0); s.w(0x0008)                    # move.l d0,$8.w
+# Cookie présent : lire ID/REV (version du silicium, informatif).
+s.mmio_read(1, REG_ID)                      # d1 = ID ($50)
+s.mmio_read(2, REG_REV)                     # d2 = REV ($01)
+s.store_b_imm_pcrel(1,'chip_flag')          # chip flag: AT2150A (memoire)
 s.cconws('msg_at2150')
+# Si CUTOFF lit 0 (défaut brut inaudible = 40 Hz), monter au défaut audible ;
+# conserver toute valeur utilisateur sinon. Écriture MOVE.B directe.
+# Correspond à AT2150_DEFAULT_CUTOFF dans at2150.h (7-bit: 0..127).
+# EN (CTRL) n'est pas touché : bypass jusqu'à CC76 ou shell "at2150 on".
+AT2150_DEFAULT_CUTOFF = 80        # ≈ 1,4 kHz (fc=40·300^(c/127)) ; 0 = 40 Hz → LP inaudible
+s.mmio_read(0, REG_CUTOFF)
+s.testb(0)
+s.branch(0x6600,'cutoff_ok')                # bne: garder la valeur utilisateur
+s.mmio_write_imm(AT2150_DEFAULT_CUTOFF, REG_CUTOFF)
+s.label('cutoff_ok')
+s.branch(0x6000, 'detect_done')
+s.label('detect_ym')
+# Chemin YM2149 : restaurer le vecteur bus error (atteint soit par octet
+# différent, soit par le handler — dans les deux cas le vecteur est encore
+# installé ici ; la restauration est idempotente).
+s.move_l_pcrel('old_buserr', 0)             # move.l old_buserr(pc),d0
+s.w(0x21c0); s.w(0x0008)                    # move.l d0,$8.w
+s.store_b_imm_pcrel(0,'chip_flag')          # chip flag: YM2149 (memoire)
+s.cconws('msg_ym')
 s.label('detect_done')
-# Restore YM register 0.
-s.ym_select(0)
-s.ym_data_imm(0)
+# --- Handler de bus error temporaire (le flux normal le contourne) ---
+s.branch(0x6000, 'after_buserr_handler')
+s.label('buserr_handler')
+# Entré par exception : la pile pointe dans le frame d'exception 68000.
+# On abandonne ce frame en restaurant la pile sauvegardée avant la sonde,
+# puis on saute au chemin YM2149 (qui restaure le vecteur). d0/a0 écrasés.
+s.lea('saved_sp', 0)                        # lea saved_sp(pc),a0
+s.w(0x2010)                                 # move.l (a0),d0
+s.w(0x2e40)                                 # movea.l d0,sp
+s.rel(0x4eba, 'detect_ym')                  # jmp detect_ym(pc)
+s.label('after_buserr_handler')
 
 # Configure MIDI 6850: master reset, then 8N1 at /16, RX IRQ disabled.
 s.w(0x13fc); s.w(0x03); s.l(0x00fffc04)
@@ -381,55 +450,51 @@ s.lea('detune_cc',0)
 s.w(0x1080)                                 # move.b d0,(a0)
 s.branch(0x6000,'loop')
 
-# --- AT2150A filter CCs (v5, unchanged) ---
-# AT2150 registers are reached with select 16+k on $FF8800 (k = reg index):
-#   18 = CTRL (EN bit0, MODE bits1-2), 19 = CUTOFF, 20 = RESONANCE,
-#   22 = VOLUME (offset $0C = 16+6).
+# --- AT2150A filter CCs (v7: fenêtre MMIO $FF8900, MOVE.B directs) ---
+# Registres AT2150 dans la fenêtre MMIO indépendante (spec rev 0.2 4.3) :
+#   CTRL $FF8904 (EN bit0, MODE bits2:1), CUTOFF $FF8906, RESONANCE $FF8908,
+#   VOLUME $FF890C. Plus aucun accès via les selecteurs YM $FF8800/$FF8802.
 s.label('cc_vol')
 # VOLUME is 7-bit (0..127): write the CC value directly.
 # gain = v/64 ; 64 = unity, 0 = silence, 127 ≈ +6 dB.
-s.ym_select(22)                             # AT2150 VOLUME (offset $0C)
-s.ym_data(0)                                # move.b d0,$ffff8802
+s.mmio_write(0, REG_VOLUME)                   # move.b d0,$FF890C
 s.branch(0x6000,'loop')
 s.label('cc_cutoff')
 # CUTOFF is 7-bit (0..127): write the CC value directly, no scaling.
-s.ym_select(19)                             # AT2150 CUTOFF
-s.ym_data(0)                                # move.b d0,$ffff8802
+s.mmio_write(0, REG_CUTOFF)                   # move.b d0,$FF8906
 s.branch(0x6000,'loop')
 s.label('cc_res')
-s.w(0xe608)                                 # lsr.b #3,d0 (0-127 -> 0-15)
-s.ym_select(20)                             # AT2150 RESONANCE
-s.ym_data(0)
+s.w(0xe608)                                   # lsr.b #3,d0 (0-127 -> 0-15)
+s.mmio_write(0, REG_RESONANCE)                # move.b d0,$FF8908
 s.branch(0x6000,'loop')
 s.label('cc_mode')
-s.cmpb(43,0); s.branch(0x6500,'cc_mode_lp') # value < 43 -> LP
-s.cmpb(85,0); s.branch(0x6500,'cc_mode_bp') # value < 85 -> BP
-s.movq(4,2)                                 # HP: mode 2 << 1 = 4
+s.cmpb(43,0); s.branch(0x6500,'cc_mode_lp')   # value < 43 -> LP
+s.cmpb(85,0); s.branch(0x6500,'cc_mode_bp')   # value < 85 -> BP
+s.movq(4,2)                                   # HP: mode 2 << 1 = 4
 s.branch(0x6000,'cc_mode_write')
 s.label('cc_mode_bp')
-s.movq(2,2)                                 # BP: mode 1 << 1 = 2
+s.movq(2,2)                                   # BP: mode 1 << 1 = 2
 s.branch(0x6000,'cc_mode_write')
 s.label('cc_mode_lp')
-s.movq(0,2)                                 # LP: mode 0
+s.movq(0,2)                                   # LP: mode 0
 s.label('cc_mode_write')
-s.ym_select(18)                             # AT2150 CTRL
-s.w(0x1239); s.l(0x00ff8800)                # move.b $ff8800,d1 (read CTRL)
-s.w(0x0201); s.w(0x00f9)                    # andi.b #$f9,d1 (clear MODE bits)
-s.w(0x8202)                                 # or.b d2,d1 (set new MODE)
-s.ym_select(18)
-s.ym_data(1)                                # move.b d1,$ffff8802
+# Read-modify-write CTRL (spec 4.4/4.11) : préserve EN, ne reset pas les
+# intégrateurs au changement de MODE.
+s.mmio_read(1, REG_CTRL)                      # move.b $FF8904,d1
+s.w(0x0201); s.w(0x00f9)                      # andi.b #$f9,d1 (clear MODE bits)
+s.w(0x8202)                                   # or.b d2,d1 (set new MODE)
+s.mmio_write(1, REG_CTRL)                     # move.b d1,$FF8904
 s.branch(0x6000,'loop')
 s.label('cc_en')
-s.ym_select(18)                             # AT2150 CTRL
-s.w(0x1239); s.l(0x00ff8800)                # move.b $ff8800,d1 (read CTRL)
-s.cmpb(64,0); s.branch(0x6500,'cc_en_off')  # value < 64 -> bypass
-s.w(0x0001); s.w(0x0001)                    # ori.b #$01,d1 (EN=1)
+# Read-modify-write CTRL : préserve MODE (spec 4.11).
+s.mmio_read(1, REG_CTRL)                      # move.b $FF8904,d1
+s.cmpb(64,0); s.branch(0x6500,'cc_en_off')    # value < 64 -> bypass
+s.w(0x0001); s.w(0x0001)                      # ori.b #$01,d1 (EN=1)
 s.branch(0x6000,'cc_en_write')
 s.label('cc_en_off')
-s.w(0x0201); s.w(0x00fe)                    # andi.b #$fe,d1 (EN=0)
+s.w(0x0201); s.w(0x00fe)                      # andi.b #$fe,d1 (EN=0)
 s.label('cc_en_write')
-s.ym_select(18)
-s.ym_data(1)                                # move.b d1,$ffff8802
+s.mmio_write(1, REG_CTRL)                     # move.b d1,$FF8904
 s.branch(0x6000,'loop')
 
 # ============================ Allocator subroutines (v6) ==============
@@ -698,6 +763,10 @@ s.dw('detune_lut', [
 
 # v6 state variables (initialized image data, PC-relative access).
 s.db('chip_flag', [0])                # 0=YM2149, 1=AT2150A (detection)
+# v8 : sonde cookie protegee par gestionnaire de bus error (arbitrage 20/12/2026).
+s.align()
+s.label('old_buserr'); s.l(0)         # vecteur bus error ($08) sauvegarde
+s.label('saved_sp'); s.l(0)           # pile sauvegardee avant la sonde
 s.db('unison_on', [0])                 # CC102: 0=off (défaut), 1=on
 s.db('detune_cc', [0])                 # CC103: index LUT 0..127
 s.db('cur_slot', [0])                  # slot en cours d'allocation
