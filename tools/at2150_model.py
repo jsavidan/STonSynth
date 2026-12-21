@@ -220,7 +220,8 @@ def make_coeff_fn(fs, arith, enforce_widths=True):
 # --------------------------------------------------------------- filtre (run)
 
 def run_filter(x_seq, mode, cutoff, resonance, volume, fs, arith=ARITH_FPGA,
-               mode_seq=None, en_seq=None, clip=None, enforce_widths=True):
+               mode_seq=None, en_seq=None, cut_seq=None, res_seq=None,
+               vol_seq=None, clip=None, enforce_widths=True):
     """Chemin filtré sur une séquence d'entrée x (Q2.30) — miroir de
     ym_render_samples + at2150_process_sample (machine/audio.c).
 
@@ -230,6 +231,11 @@ def run_filter(x_seq, mode, cutoff, resonance, volume, fs, arith=ARITH_FPGA,
                reset d'intégrateurs, spec 4.4)
     en_seq   : optionnel, EN par échantillon (défaut EN=1, intégrateurs à
                zéro au départ = transition EN 0->1)
+    cut_seq / res_seq / vol_seq : optionnels, CUTOFF / RESONANCE / VOLUME
+               par échantillon — capture atomique à la frontière
+               (spec 5.8), utilisé pour qualifier les écritures à
+               mi-calcul du shadow FPGA (jalon M3.2). Défaut None =
+               valeur constante (comportement inchangé).
     enforce_widths : False uniquement pour les mesures informatives hors
                domaine (ex. gap48k) — les largeurs figées sont celles du
                domaine FPGA 2 MHz.
@@ -238,9 +244,9 @@ def run_filter(x_seq, mode, cutoff, resonance, volume, fs, arith=ARITH_FPGA,
     if clip is None:
         clip = ClipCounter()
     coeff = make_coeff_fn(fs, arith, enforce_widths=enforce_widths)
-    c = cutoff & 0x7f
-    r = resonance & 0x0f
-    gain_q30 = (volume & 0x7f) << 24
+    c0 = cutoff & 0x7f
+    r0 = resonance & 0x0f
+    g0 = (volume & 0x7f) << 24
     ic1 = ic2 = 0
     prev_en = 0
     out = []
@@ -255,6 +261,9 @@ def run_filter(x_seq, mode, cutoff, resonance, volume, fs, arith=ARITH_FPGA,
             prev_en = 1
         m = mode if mode_seq is None else (mode_seq[i] & 0x03)
         # capture atomique des paramètres à la frontière d'échantillon (5.8)
+        c = c0 if cut_seq is None else (cut_seq[i] & 0x7f)
+        r = r0 if res_seq is None else (res_seq[i] & 0x0f)
+        gain_q30 = g0 if vol_seq is None else ((vol_seq[i] & 0x7f) << 24)
         a1, a2, a3, kk = coeff(c, r)
         v3 = sat_q30(x - ic2, clip)
         v1 = sat_q30(mul_q30(a1, ic1, clip) + mul_q30(a2, v3, clip), clip)
