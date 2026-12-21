@@ -137,3 +137,29 @@ formelle M1/M2, sans changement de comportement de l'émulateur :
   `.gitignore` — les SHA256 figent la référence pour le cross-check FPGA en
   M3), et son template est déterministe (2 régénérations byte-identiques) ;
   nouveau mode `--check` (vérification sans régénérer).
+
+---
+
+# Addendum spec 0.3 / jalon M3 (21/12/2026, arbitrages propriétaire)
+
+- **Cadence FPGA figée à 2 MHz natif** (qualifiée par inspection HDL :
+  `audio.v` `.CLK(clk_2)`, `YM2149_volmix.vhd` `p_op_mixer` à chaque front
+  montant) ; LUT recalculée à Fs = 2 MHz. L'émulateur reste à 48 kHz.
+- **Erratum 4.1** : fenêtre AT2150 décodée uniquement en mode ST (!ste) sur le
+  core MiST, gated sur `ste_dma_snd_sel` ; mode STE 100 % historique.
+- **LUT partielle matériau-réaliste figée** : a1 delta 27 bits + g(c) 128×26
+  bits + k 16×33 bits = 59 152 bits ≈ 8 M9K ; a2 = (g·a1)>>30 puis
+  a3 = (g·a2)>>30 (produits chaînés, troncature vers zéro, clamp sans CLIP).
+  Motivation : préserver les M9K pour la révision B (drive AT2151A).
+- **Modèle de référence** `tools/at2150_model.py` : double arithmétique
+  ('emulator' = miroir bit-exact de machine/audio.c, validé 0 LSB vs captures
+  48 kHz ; 'fpga' = matériau-réaliste). Largeurs vérifiées à la construction.
+- **Vecteurs au domaine FPGA 2 MHz** : 25 vecteurs régénérés depuis le modèle
+  (Fs = 2 MHz, int16 LE, 2 260 000 échantillons uniformes, x = ym16<<14,
+  sortie y>>14 saturée) ; déterminisme prouvé (2 générations, SHA256
+  identiques) ; `--check` 25/25. Ancien set 48 kHz figé dans
+  `vectors-48k-archive/` (preuve C5/C6 dans l'historique git). Écart émulateur
+  assumé et documenté (≤ 1 LSB int16, `--gap48k`) ; suites existantes vertes
+  (21/21, Q30, regs 17/17, wraptest, 41/41, 10/10).
+- Spec `at2150a-spec.md` amendée en **rev 0.3** (historique, 4.1, 5.1, 5.4,
+  6.2, 7.3, 9).

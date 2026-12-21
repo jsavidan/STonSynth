@@ -23,6 +23,36 @@ Architecture : Motorola 68000 + YM2149 + filtre numérique résonant partagé
 
 L'intégralité de la rev 0.1 est conservée dans l'historique git du présent fichier.
 
+- **0.3** (21/12/2026) : intégration des arbitrages propriétaire du 21/12/2026
+  (jalon M3, intégration FPGA) :
+  1. **Cadence FPGA figée à 2 MHz natif** (section 5.1 amendée) : le chemin
+     audio YM du core MiST produit un nouvel échantillon mix à 2 MHz
+     (qualifié par inspection HDL) ; le filtre SVF TPT y tourne à cette
+     cadence, LUT recalculée à Fs = 2 MHz (formules 5.5 et mapping fc(c)
+     inchangés). L'émulateur reste à 48 kHz (plateforme de développement).
+  2. **Erratum 4.1 — décodage de la fenêtre en mode ST uniquement** : sur le
+     core MiST, la plage $FF8900–$FF893F est le son DMA STE historique en mode
+     STE ; la fenêtre AT2150A n'y est décodée qu'en mode ST (!ste), gated sur
+     le signal `ste_dma_snd_sel` effectivement consommé par `ste_dma_snd.v`.
+     Le mode STE reste 100 % historique (section 4.1 amendée, 6.2).
+  3. **LUT partielle matériau-réaliste figée** (section 5.4 amendée) : a1
+     stocké en delta (2^30 − a1) sur 27 bits, g(c) sur 128×26 bits, k(r) sur
+     16×33 bits — total 59 152 bits ≈ 8 M9K ; a2 = (g·a1)>>30 puis
+     a3 = (g·a2)>>30, produits chaînés dans cet ordre (troncature vers zéro
+     à chaque étape). Le modèle de référence Python
+     (`tools/at2150_model.py`, arithmétique 'fpga') réplique exactement cette
+     arithmétique : le cross-check FPGA est bit-exact, sans tolérance.
+     Motivation : préserver les M9K pour la révision B (drive AT2151A,
+     LUT de courbe estimée 12–13 M9K ; 8 + 13 = 21/22 passe).
+  4. **Vecteurs de référence au domaine FPGA 2 MHz** (section 7.3 amendée) :
+     les 25 golden vectors sont régénérés depuis le modèle matériau-réaliste
+     à Fs = 2 MHz (format .raw int16 LE inchangé, longueur uniforme
+     2 260 000 échantillons) ; l'ancien set 48 kHz est figé en archive
+     (`vectors-48k-archive/`, preuve C5/C6 dans l'historique git). L'écart de
+     l'émulateur (inchangé, LUT complète 48 kHz) avec le set 2 MHz est assumé
+     et documenté (≤ 1 LSB int16 mesuré à 48 kHz) ; sa conformité est portée
+     par les suites existantes, indépendantes de `vectors/`.
+
 ---
 
 ## 1. Résumé et invariants
@@ -173,6 +203,23 @@ Réécrire le registre de forme (registre 13) réinitialise l'enveloppe (nouvell
 
 **AT2150_BASE = $FF8900** : trou d'I/O inutilisé du ST, juste après le PSG, jamais touché par le TOS. La fenêtre décodée occupe **$FF8900–$FF8913** (registres + cookie).
 
+**Erratum (ajouté en 0.3, arbitrage propriétaire du 21/12/2026)** : sur le core
+MiST, la plage $FF8900–$FF893F est déjà dévolue au **son DMA STE / Microwire
+historique en mode STE** (`ste_dma_snd.v`). La fenêtre AT2150A n'y est donc
+décodée **qu'en mode ST (!ste)**, le gating étant porté par le signal
+`ste_dma_snd_sel` effectivement consommé par `ste_dma_snd.v` (jamais une
+recopie divergente du calcul de `ste`). Formulation de l'écart documenté :
+« l'AT2150A n'est décodé qu'en mode ST (!ste) ; en mode STE, la plage
+$FF8900–$FF8913 reste dévolue au DMA sound historique ». Le mode STE reste
+100 % historique (DMA sound et Microwire intacts, aucune régression pour les
+programmes STE existants) ; en mode STE, la lecture du cookie par MIDISYN
+retourne les registres DMA sound (≠ "AT25") → chemin YM2149 pur, aucune
+écriture MMIO, pas de bus error (détection non destructive, 4.9). Note pour
+une révision ultérieure (hors M3) : si un DMA audio était réintroduit, il ne
+pourrait pas reprendre $FF8900 en mode ST sans relocaliser l'AT2150A
+(refonte spec + vecteurs + MIDISYN) ; à traiter dans une révision B/C avec
+fenêtre redécoupée.
+
 **Comportement en l'absence d'AT2150A (figé)** : toute implémentation (STonSynth, core MiST) **doit décoder la fenêtre même sans AT2150A** : lecture → retour **0**, **jamais de bus error** ; écriture → ignorée. La détection par lecture du cookie est ainsi non destructive et portable.
 
 ### 4.2 Convention d'accès (figée)
@@ -279,7 +326,20 @@ Le programme pilote (MIDISYN.TOS, généré par `build_midisyn.py`) doit respect
 
 ### 5.1 Domaine numérique
 
-Fs = 48000 Hz (cible de conception). Signal mono. Format interne : **fixe signé Q2.30** (section 5.6) — remplace le Q1.23 de la rev 0.1. Le convertisseur d'entrée adapte le signal historique du YM2149 (unipolaire, voir 5.7) ; le convertisseur de sortie restitue le format natif de la chaîne audio cible. Le bypass contourne intégralement ces conversions. Si la cadence native du cœur cible impose une conversion trop coûteuse, une révision ultérieure devra définir une cadence commune et régénérer les vecteurs de référence.
+Fs = 48000 Hz (cible de conception, domaine émulateur STonSynth). Signal mono. Format interne : **fixe signé Q2.30** (section 5.6) — remplace le Q1.23 de la rev 0.1. Le convertisseur d'entrée adapte le signal historique du YM2149 (unipolaire, voir 5.7) ; le convertisseur de sortie restitue le format natif de la chaîne audio cible. Le bypass contourne intégralement ces conversions.
+
+**Domaine FPGA figé (ajouté en 0.3, arbitrage propriétaire du 21/12/2026)** :
+sur le core MiST, le filtre tourne à **Fs = 2 MHz natif** — cadence réelle du
+chemin audio YM du core (qualifiée par inspection HDL : `audio.v` instance
+YM2149 `.CLK(clk_2)` ; `YM2149_volmix.vhd` `p_op_mixer` met à jour
+`O_AUDIO_L/R` à chaque front montant de CLK). La LUT est recalculée à
+Fs = 2 MHz (formules 5.5 et mapping fc(c) en Hz inchangés) ; le TPT préserve
+la réponse analogique quelle que soit Fs. L'émulateur STonSynth reste à
+48 kHz (plateforme de développement) ; son écart avec la référence 2 MHz est
+assumé et documenté (≤ 1 LSB int16 mesuré à 48 kHz, voir 6.2 et 7.3). Si une
+cible future impose une autre cadence native, les largeurs de LUT figées en
+5.4 devront être re-mesurées (elles sont vérifiées à la construction du
+modèle).
 
 ### 5.2 Mapping de CUTOFF
 
@@ -305,6 +365,33 @@ $$Q(r) = 0.5 + 3.5 \times \frac{r}{15}, \quad r \in [0,15], \qquad k = \frac{1}{
 ### 5.4 Coefficients
 
 Coefficients déterministes : pré-calculés dans une LUT ou calculés à l'initialisation. **Stockage au plus proche (llround)** en Q2.30 (section 5.6). Aucune fonction trigonométrique ou division dans le chemin audio temps réel du FPGA.
+
+**Décomposition LUT partielle figée pour le FPGA (ajoutée en 0.3, arbitrage
+propriétaire du 21/12/2026)** — largeurs mesurées à Fs = 2 MHz et vérifiées à
+la construction du modèle (`tools/at2150_model.py` lève une erreur si une
+valeur dépasse sa largeur) :
+
+| Élément | Contenu | Largeur figée | Volumes |
+|---|---|---|---|
+| `a1delta[c][r]` | delta = 2^30 − a1 (décodage : un additionneur) | **27 bits** (max 39 367 229) | 2048 entrées (index c·16+r) |
+| `g[c]` | g = tan(π·fc(c)/Fs) quantifié Q2.30 | **26 bits** (max 20 241 954) | 128 entrées |
+| `k[r]` | k = 1/Q(r) quantifié Q2.30 | **33 bits** (max 2^31, k=2,000 à r=0) | 16 entrées |
+
+Total **59 152 bits ≈ 8 M9K** (sur 22 M9K libres du core épuré) — motivation :
+préserver les M9K pour la révision B (drive AT2151A, LUT de courbe estimée
+12–13 M9K ; 8 + 13 = 21/22 passe, une LUT complète de 20 M9K ne passerait pas).
+
+**Ordre des produits (figé)** : a1 = 2^30 − delta ; **a2 = (g·a1) >> 30** puis
+**a3 = (g·a2) >> 30** — produits chaînés dans cet ordre, troncature vers zéro
+à chaque étape (division entière, pas décalage arithmétique ; valeurs
+positives et jamais saturantes par construction → clamp SANS signalement
+CLIP, comme le stockage LUT de 5.6). Le modèle de référence
+`tools/at2150_model.py` (arithmétique 'fpga', dite « matériau-réaliste »)
+réplique exactement cette arithmétique : les vecteurs de référence (7.3) sont
+générés depuis ce modèle et le cross-check FPGA est **bit-exact, sans
+tolérance** (5.6 stricte). Ces produits sont recalculés à chaque écriture
+CUTOFF/RESONANCE dans le domaine clk_32 du core, bien avant la frontière
+d'échantillon suivante (5.8).
 
 ### 5.5 Algorithme SVF TPT (State Variable Filter, transformation trapézoïdale)
 
@@ -367,6 +454,16 @@ Le programme Motorola 68000 doit rester indépendant de SDL2. Il utilise uniquem
 - La fenêtre **$FF8900–$FF8913 est décodée dans la table d'I/O** (`stonxcpu/iotab.c`) et routée vers `at2150_read_w()` / `at2150_write_w()` ; en l'absence d'AT2150, lectures → 0, écritures ignorées, jamais de bus error (4.1).
 - **$FF8800/$FF8802 ne donnent accès à aucun registre AT2150**, quel que soit l'état de `at2150_present` (3.1).
 - **Toute divergence de comportement entre STonSynth et un vrai TOS / MiST doit être signalée et documentée.**
+- **Divergences documentées (ajoutées en 0.3, arbitrages du 21/12/2026)** :
+  - **Mode STE (core MiST)** : la fenêtre $FF8900–$FF8913 n'y est pas décodée
+    AT2150 (erratum 4.1) — elle reste le DMA sound STE historique ; MIDISYN y
+    prend le chemin YM2149 pur (cookie ≠ "AT25"), sans écriture MMIO.
+  - **Émulateur vs référence 2 MHz** : l'émulateur (LUT complète, 48 kHz,
+    inchangé) déviera jusqu'à **≤ 1 LSB int16** du set de vecteurs 2 MHz
+    (mesuré à 48 kHz : `python3 tools/at2150_model.py --gap48k`). Assumé :
+    l'émulateur est la plateforme de développement, le set 2 MHz est la
+    référence de l'instrument ; la conformité de l'émulateur est portée par
+    les suites existantes, indépendantes de `vectors/`.
 
 ## 7. Tests d'acceptation
 
@@ -391,6 +488,21 @@ Exécuter un programme Atari ST historique utilisant exclusivement le YM2149. Co
 ### 7.3 Vecteurs PCM de référence
 
 Générer et archiver : bypass bit-identique contre un cœur YM2149 historique de référence ; HP avec résonances 0/1/2 ; les 16 formes d'enveloppe ; transitions de MODE sans reset d'intégrateurs ; extrema CUTOFF/VOLUME. Ces vecteurs servent de référence commune STonSynth / FPGA.
+
+**Domaine figé (amendé en 0.3, arbitrage propriétaire du 21/12/2026)** : les
+25 vecteurs vivent dans le **domaine du DUT FPGA — Fs = 2 MHz** (leur raison
+d'être est le cross-check FPGA bit-exact). Format `.raw` int16 little-endian
+inchangé ; entrée = mix YM unipolaire int16 du programme standard rendu à
+2 MHz par le modèle YM indépendant `tools/ym2149_ref.py` (AUDIO_FREQ = 2 MHz) ;
+convention **x = ym16 << 14** (identique émulateur) ; sortie filtrée =
+**y >> 14 saturée int16** ; longueur **uniforme 2 260 000 échantillons** pour
+les 25 (condition du cross-check sur préfixe autorisé en M3.5 si la
+simulation complète est trop lente, documentée au MANIFEST). Générés depuis
+le modèle matériau-réaliste `tools/at2150_model.py` (arith 'fpga') par
+`tools/gen_ref_vectors.py` ; MANIFEST + SHA256 régénérés, `--check` vérifie
+la référence figée. Ancien set 48 kHz figé dans `vectors-48k-archive/` (preuve
+C5/C6 dans l'historique git, commits 3cba48d / dffff38) — pas de double
+maintenance.
 
 ## 8. Séquence d'implémentation
 
@@ -417,10 +529,10 @@ Générer et archiver : bypass bit-identique contre un cœur YM2149 historique d
 Les points suivants doivent être résolus avant de figer le RTL définitif, par inspection et mesure, jamais par hypothèse :
 
 - ~~Adresse MMIO de l'extension~~ — **RÉSOLU en rev 0.2 : $FF8900 (figé, section 4.1)**.
-- Cadence et format audio exacts du chemin YM2149 du cœur cible.
-- Point d'insertion du filtre dans le HDL.
-- Format de sortie audio natif de la chaîne cible.
-- Ressources FPGA disponibles après baseline, dont la largeur des multiplicateurs pour le Q2.30 (produits 64 bits, section 5.6).
+- ~~Cadence et format audio exacts du chemin YM2149 du cœur cible~~ — **RÉSOLU en rev 0.3 (21/12/2026, inspection HDL)** : nouvel échantillon mix YM toutes les 1/2 MHz = **2 MHz** (`audio.v` `.CLK(clk_2)`, `YM2149_volmix.vhd` `p_op_mixer` à chaque front montant) ; format 10 bits unipolaire (silence = 0, max ≈ 1023, table `vol_table_array.vhd`) ; sortie native de la chaîne = **sigma-delta 15 bits signé à 32 MHz** (`sigma_delta_dac.v`, entrée `audio_mix` signée). Cadence filtre figée à 2 MHz natif (5.1).
+- ~~Point d'insertion du filtre dans le HDL~~ — **RÉSOLU en rev 0.3 (inspection HDL, à confirmer par mesure M3.3)** : dans `audio.v`, après le mix mono des 3 canaux YM (sorties `O_AUDIO_L/R` de `YM2149_volmix`), avant la somme avec le chemin STE DMA sound et le sigma-delta ; bypass par mux amont, chemin historique intouché (3.3). Garde-fou : les GPIO PSG 14–15 (floppy `drv_side`/`drv_sel`/`fdc_wr_prot` via `port_a_out`, consommés par `dma.v`) ne doivent pas être affectés.
+- ~~Format de sortie audio natif de la chaîne cible~~ — **RÉSOLU en rev 0.3** : voir ci-dessus (sigma-delta 15 bits signé @ 32 MHz ; conversion de sortie filtrée documentée en M3.3).
+- Ressources FPGA disponibles après baseline, dont la largeur des multiplicateurs pour le Q2.30 (produits 64 bits, section 5.6) — **partiellement résolu en rev 0.3** : LUT partielle figée 59 152 bits ≈ 8 M9K (5.4) ; 132 éléments DSP 9-bit (66 DSP 18×18) tous libres au jalon M3.0 ; décomposition des produits et Fmax du domaine 32 MHz à mesurer aux jalons M3.2/M3.3 (rapports Fitter archivés dans `resultats/`).
 
 ## 10. Références techniques
 
