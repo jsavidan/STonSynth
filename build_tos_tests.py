@@ -3,7 +3,9 @@
 
 Step 1: hello.tos    - GEMDOS Cconws (trap #1) welcome message, then idle loop.
 Step 2: initonly.tos - ACIA master reset + 8N1 config, YM mixer init, then idle.
-Step 3: (full program is built by build_midisyn.py)
+Step 3: wraptest.tos - spec rev 0.2 section 3.1 : sélecteur 16 -> registre YM 0
+                       en lecture ET écriture, identique present on/off.
+Step 4: (full program is built by build_midisyn.py)
 
 All code is PC-relative (lea label(pc),a0) so the binary is independent of
 the load base. Strings are padded to even addresses (68000 word alignment).
@@ -96,3 +98,76 @@ msg = b'ACIA+YM init done, idle.\r\n\x00'
 s.b.extend(msg)
 if len(s.b) % 2: s.b.append(0)
 emit('initonly.tos', s.finish())
+
+# ------------------------------------------------------------ wraptest.tos
+# Spec rev 0.2 section 3.1 (decision 1, figee) : le selecteur ecrit sur
+# $FF8800 est decode sur 4 bits TOUJOURS — le selecteur 16 alias donc le
+# registre YM 0 en LECTURE et en ECRITURE, que l'AT2150A soit present ou
+# non, et AUCUN registre AT2150 n'est accessible via $FF8800/$FF8802.
+# Ce mini-TOS verifie les deux sens du wrap + un registre temoin (YM 1
+# inchange) ; il n'effectue aucune ecriture dans la fenetre MMIO $FF8900
+# (verifie cote emulateur par l'absence de lignes 'M' dans la trace
+# STONSYNTH_YM_TRACE).
+# Canal de resultat : la console GEMDOS n'atteint pas le PTY en mode
+# headless (-n) ; le programme ecrit donc un code resultat dans le
+# registre YM 14 (port A, sans effet audio) — 0x50 ('P') = PASS, 0xF1/
+# 0xF2/0xF3 = echec du controle 1/2/3 — visible dans la trace YM.
+# Test automatise : tools/test_wraptest.py (present on/off, traces
+# identiques).
+def put_msg(s, label, text):
+    if len(s.b) % 2: s.b.append(0)     # word alignment
+    s.label(label)
+    s.b.extend(text + b'\x00')
+    if len(s.b) % 2: s.b.append(0)
+
+def ym_result(s, code):
+    """move.b #14,$ffff8800 ; move.b #code,$ffff8802 — signal de resultat
+    dans la trace STONSYNTH_YM_TRACE (ligne 'W 14 <code>')."""
+    s.w(0x13fc); s.w(14);     s.l(0xffff8800)
+    s.w(0x13fc); s.w(code);   s.l(0xffff8802)
+
+s = M68K()
+s.label('start')
+# temoin : valeur courante du registre YM 1 (ne doit pas bouger)
+s.w(0x13fc); s.w(1);    s.l(0xffff8800)   # move.b #1,$ffff8800
+s.w(0x1e39); s.l(0xffff8800)              # move.b $ffff8800,d7
+# sens 1 : ecriture via selecteur 0, relecture via selecteur 16
+s.w(0x13fc); s.w(0);    s.l(0xffff8800)   # move.b #0,$ffff8800
+s.w(0x13fc); s.w(0x5a); s.l(0xffff8802)   # move.b #$5a,$ffff8802 -> reg 0
+s.w(0x13fc); s.w(16);   s.l(0xffff8800)   # move.b #16,$ffff8800 (wrap -> reg 0)
+s.w(0x1039); s.l(0xffff8800)              # move.b $ffff8800,d0
+s.w(0x0c00); s.w(0x5a)                    # cmpi.b #$5a,d0
+s.branch(0x6600, 'fail1')                 # bne.w fail1
+# sens 2 : ecriture via selecteur 16, relecture via selecteur 0
+s.w(0x13fc); s.w(16);   s.l(0xffff8800)   # move.b #16,$ffff8800
+s.w(0x13fc); s.w(0xa5); s.l(0xffff8802)   # move.b #$a5,$ffff8802 -> reg 0 (wrap)
+s.w(0x13fc); s.w(0);    s.l(0xffff8800)   # move.b #0,$ffff8800
+s.w(0x1039); s.l(0xffff8800)              # move.b $ffff8800,d0
+s.w(0x0c00); s.w(0xa5)                    # cmpi.b #$a5,d0
+s.branch(0x6600, 'fail2')                 # bne.w fail2
+# temoin : le registre YM 1 n'a pas ete touche par les acces wrap
+s.w(0x13fc); s.w(1);    s.l(0xffff8800)   # move.b #1,$ffff8800
+s.w(0x1039); s.l(0xffff8800)              # move.b $ffff8800,d0
+s.w(0xb007)                               # cmp.b d7,d0
+s.branch(0x6600, 'fail3')                 # bne.w fail3
+ym_result(s, 0x50)                        # 'P' = PASS
+gemdos_cconws(s, 'msg_pass')
+s.branch(0x6000, 'idle')                  # bra.w idle
+s.label('fail1')
+ym_result(s, 0xf1)
+gemdos_cconws(s, 'msg_fail1')
+s.branch(0x6000, 'idle')
+s.label('fail2')
+ym_result(s, 0xf2)
+gemdos_cconws(s, 'msg_fail2')
+s.branch(0x6000, 'idle')
+s.label('fail3')
+ym_result(s, 0xf3)
+gemdos_cconws(s, 'msg_fail3')
+s.label('idle')
+s.branch(0x6000, 'idle')                  # bra.w idle
+put_msg(s, 'msg_pass', b'WRAPTEST PASS: selecteur 16 -> registre YM 0 en lecture+ecriture, reg 1 intact\r\n')
+put_msg(s, 'msg_fail1', b'WRAPTEST FAIL: lecture via selecteur 16 != registre YM 0\r\n')
+put_msg(s, 'msg_fail2', b'WRAPTEST FAIL: ecriture via selecteur 16 != registre YM 0\r\n')
+put_msg(s, 'msg_fail3', b'WRAPTEST FAIL: registre YM 1 modifie par les acces wrap\r\n')
+emit('wraptest.tos', s.finish())

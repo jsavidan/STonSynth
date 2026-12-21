@@ -476,7 +476,7 @@ void ui_do_command(char *p)
     
   } else if(!strcmp(w, "at2150")) {
     if(ui_argc < 2) {
-      ec_stderr("usage: at2150 status | reset | bypass | on [lp|bp|hp] | off | cutoff <0..127> | res <0..15> | vol <0..127> | mode <lp|bp|hp> | present on|off | pcm <file|off>\n");
+      ec_stderr("usage: at2150 status | reset | bypass | on [lp|bp|hp] | off | cutoff <0..127> | res <0..15> | vol <0..127> | mode <lp|bp|hp> | present on|off | pcm <file|off> | poke <offset> <val> | capenswitch <cutoff> <res> <vol> <off_at> <on_at> <fichier>\n");
       return;
     }
     if(!strcmp(ui_argv[1], "present")) {
@@ -565,6 +565,39 @@ void ui_do_command(char *p)
       }
       ec_stderr("Wrote %s (LP->HP at sample %ld, cutoff=%d res=%d vol=%d)\n",
                 ui_argv[6], sw, cutoff, res, vol);
+    } else if(!strcmp(ui_argv[1], "capenswitch")) {
+      /* « at2150 capenswitch <cutoff> <res> <vol> <off_at> <on_at> <fichier> » :
+       * capture filtrée LP du programme standard, EN coupé à l'échantillon
+       * off_at (bypass) puis réarmé à on_at — vérifie le reset des
+       * intégrateurs à la transition EN 0->1 (spec rev 0.2 section 3.4,
+       * passe M1/M2-bis). */
+      if(ui_argc < 8) {
+        ec_stderr("usage: at2150 capenswitch <cutoff 0..127> <res 0..15> <vol 0..127> <off_at> <on_at> <fichier>\n");
+        return;
+      }
+      int cutoff = atoi(ui_argv[2]), res = atoi(ui_argv[3]), vol = atoi(ui_argv[4]);
+      long off_at = atol(ui_argv[5]), on_at = atol(ui_argv[6]);
+      if(at2150_capture_enswitch_raw(ui_argv[7], (uint8_t)cutoff, (uint8_t)res,
+                                     (uint8_t)vol, off_at, on_at) != 0) {
+        ec_stderr("error: capture failed for %s\n", ui_argv[7]);
+        return;
+      }
+      ec_stderr("Wrote %s (EN off at %ld, on at %ld, cutoff=%d res=%d vol=%d)\n",
+                ui_argv[7], off_at, on_at, cutoff, res, vol);
+    } else if(!strcmp(ui_argv[1], "poke")) {
+      /* « at2150 poke <offset> <valeur> » : écriture brute via
+       * at2150_write_w SANS clamp — infrastructure de test (passe M1/M2-bis)
+       * pour vérifier que les écritures hors plage (128..255, spec 5.2/4.10)
+       * sont ignorées et que ID/REV/STATUS sont en lecture seule. */
+      if(ui_argc < 4) {
+        ec_stderr("usage: at2150 poke <offset 0x00..0x13> <valeur 0..255>\n");
+        return;
+      }
+      unsigned long off = strtoul(ui_argv[2], NULL, 0);
+      unsigned long val = strtoul(ui_argv[3], NULL, 0);
+      at2150_write_w((uint32_t)off, (uint16_t)val);
+      ec_stderr("AT2150A poke off=0x%02lx val=0x%02lx readback=0x%04x\n",
+                off, val, (unsigned int)at2150_read_w((uint32_t)off));
     } else if(!strcmp(ui_argv[1], "matrix")) {
       if(at2150_capture_ymtest_raw("ref_ym.raw", 0) != 0 ||
          at2150_capture_ymtest_raw("bypass_at2150.raw", 0) != 0 ||

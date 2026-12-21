@@ -20,11 +20,21 @@ Genere dans vectors/ :
                           le modele flottant a Etats continus.
   - extrema_cutoff0/127.raw, extrema_vol0/127.raw  extrema CUTOFF/VOLUME,
                           valides contre le modele flottant (vol=0 : silence).
-  - MANIFEST.md           description de chaque vecteur et resultat.
+  - MANIFEST.md           description de chaque vecteur, resultat, et
+                          empreintes SHA256 des .raw (reference figee — les
+                          .raw sont hors git, *.raw dans .gitignore).
+
+Modes :
+  python3 tools/gen_ref_vectors.py           regenere et re-verifie tout
+  python3 tools/gen_ref_vectors.py --check   verifie les .raw presents contre
+                                            les SHA256 du MANIFEST, SANS
+                                            regenerer (cross-check FPGA, M3)
 
 Code de sortie : 0 si tout passe, 1 sinon.
 """
+import hashlib
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -51,6 +61,40 @@ def check(tag, cond, detail=''):
 
 def max_diff(a, b):
     return max((abs(x - y) for x, y in zip(a, b)), default=0) if len(a) == len(b) else float('inf')
+
+
+def sha256_of(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def check_sha():
+    """Verifie les vecteurs .raw presents contre les empreintes SHA256 du
+    MANIFEST, SANS regenerer — usage : cross-check d'une implementation
+    tierce (FPGA, jalon M3) contre la reference figee."""
+    manifest = VECT / 'MANIFEST.md'
+    if not manifest.exists():
+        print('FAIL : vectors/MANIFEST.md absent')
+        return 1
+    rows = re.findall(r'^\| `([^`]+\.raw)` \| `([0-9a-f]{64})` \|$',
+                      manifest.read_text(), re.M)
+    if not rows:
+        print('FAIL : aucune empreinte SHA256 trouvee dans MANIFEST.md')
+        return 1
+    bad = 0
+    for fname, want in rows:
+        p = VECT / fname
+        if not p.exists():
+            print(f'[FAIL] {fname} : absent')
+            bad += 1
+            continue
+        got = sha256_of(p)
+        ok = got == want
+        print(f'[{"PASS" if ok else "FAIL"}] {fname} sha256 '
+              + ('identique' if ok else f'DIFFERENT (MANIFEST {want}, fichier {got})'))
+        if not ok:
+            bad += 1
+    print(f'{len(rows) - bad}/{len(rows)} empreintes conformes')
+    return 1 if bad else 0
 
 
 def svf_reference_switch(x_seq, cutoff, resonance, volume, switch_at):
@@ -192,8 +236,9 @@ def main():
         '  **bit a bit** exigee.',
         '- **Filtre (HP/LP/extrema/transitions)** : modele SVF TPT flottant ecrit',
         '  depuis la spec 5.5 (`svf_reference` de `tools/test_at2150_q30.py`),',
-        '  execute sur la sequence d\'entree extraite du bypass. Tolerance',
-        f'  {TOL_LSB} LSB int16 (quantification Q2.30).',
+        '  execute sur la sequence d\'entree extraite du bypass. Seuil PASS du',
+        f'  test : {TOL_LSB} LSB int16 (quantification Q2.30) ; l\'ecart MESURE',
+        '  est rapporte dans le tableau ci-dessous.',
         '- **Hatari** : ne permet pas de dump PCM deterministe headless (seulement',
         '  de l\'enregistrement AVI temps reel) ; la reference externe Hatari est',
         '  utilisee au niveau Registres (trace `--trace psg_write`) : cross-check',
@@ -209,10 +254,27 @@ def main():
         lines.append(f'| `{fname}` | {desc} | {verif} |')
     lines += [
         '',
+        '## Empreintes SHA256 (reference figee)',
+        '',
+        'Les fichiers `.raw` sont exclus du suivi git (`*.raw` dans `.gitignore`,',
+        'convention du repo) ; ils se regenerent deterministement par la commande',
+        'ci-dessous. Les empreintes ci-apres figent la reference : toute',
+        'regeneration — STonSynth ou future implementation FPGA (jalon M3) —',
+        'doit produire des fichiers au hash identique. Verification SANS',
+        'regenerer : `python3 tools/gen_ref_vectors.py --check`.',
+        '',
+        '| Fichier | SHA256 |',
+        '|---|---|',
+    ]
+    for p in sorted(VECT.glob('*.raw')):
+        lines.append(f'| `{p.name}` | `{sha256_of(p)}` |')
+    lines += [
+        '',
         '## Reproductibilite',
         '',
         '```',
-        'python3 tools/gen_ref_vectors.py     # regenere et re-verifie tout',
+        'python3 tools/gen_ref_vectors.py           # regenere et re-verifie tout',
+        'python3 tools/gen_ref_vectors.py --check   # verifie les SHA256 sans regenerer',
         '```',
         '',
     ]
@@ -230,4 +292,6 @@ def main():
 
 
 if __name__ == '__main__':
+    if '--check' in sys.argv:
+        sys.exit(check_sha())
     sys.exit(main())

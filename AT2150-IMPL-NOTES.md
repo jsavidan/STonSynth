@@ -1,90 +1,9 @@
 # AT2150A — Notes d'implémentation STonSynth
 
-Révision spec : 0.1
-Date : 18 décembre 2026
-
-## Modifications implémentées
-
-### Modification 1 : CUTOFF 7 bits (0..127)
-
-| Aspect | Spec | Implémentation | Statut |
-|--------|------|----------------|--------|
-| Plage registre | 0..127 | 0..127 | ✅ Conforme |
-| Écritures 128..255 | Ignorées (pas de wrap/clamp) | Ignorées dans `at2150_write_w` | ✅ Conforme |
-| Mapping | fc(c) = 40·(12000/40)^(c/127) | `/127.0` dans `at2150_init_luts` | ✅ Conforme |
-| LUT | 128 valeurs | `svf_lut_a1[128][16]` etc. | ✅ Conforme |
-| Défaut reset | Non spécifié | 80 (≈1,45 kHz) | ✅ Choix documenté |
-| MIDI CC74 | Valeur directe | `build_midisyn.py` : écriture directe (suppression du ×2) | ✅ Conforme |
-
-**Ancien défaut** : 160 avec mapping /255 → 1433 Hz
-**Nouveau défaut** : 80 avec mapping /127 → 1454 Hz (quasi identique)
-
-### Modification 2 : Registre VOLUME (makeup gain post-filtre)
-
-| Aspect | Spec | Implémentation | Statut |
-|--------|------|----------------|--------|
-| Offset | AT2150_BASE + 12 (0x0C) | `AT2150_REG_VOLUME = 0x0C` | ✅ Conforme |
-| Plage | 0..127 | 0..127 | ✅ Conforme |
-| Écritures 128..255 | Ignorées | Ignorées dans `at2150_write_w` | ✅ Conforme |
-| Gain | gain(v) = v/64 | `gain_q23 = v << 17`, `mul_q23(y, gain_q23)` | ✅ Conforme |
-| Reset | 64 (gain unitaire) | `AT2150_DEFAULT_VOLUME = 64` | ✅ Conforme |
-| Chemin filtré uniquement | Oui | Appliqué dans `at2150_process_sample` (appelé seulement si EN=1) | ✅ Conforme |
-| Bypass bit-identique | Exigence impérative | Bypass court-circuite dans `ym_render_samples`, VOLUME non lu | ✅ Conforme |
-| Arrondi | Vers zéro en Q1.23 | `mul_q23` utilise division entière (truncation) | ✅ Conforme |
-| Saturation | Nominale à forte résonance+volume | `clamp_q23` + saturation int16 en sortie | ✅ Conforme, non corrigé |
-| Capture atomique | Triplet (CUTOFF, RESONANCE, VOLUME) | Lus ensemble dans `ym_render_samples` sous SDL_LockAudioDevice | ✅ Conforme |
-| Offset +14 et suivants | Non définis (lecture 0, écriture ignorée) | `default:` dans read_w/write_w | ✅ Conforme |
-| MIDI CC7 | Channel Volume → VOLUME direct | `build_midisyn.py` : select 22, écriture directe | ✅ Conforme |
-
-## Mapping MIDI (MIDISYN.TOS)
-
-| CC | Fonction | Registre AT2150 | Select | Conversion |
-|----|----------|-----------------|--------|------------|
-| 7 | Channel Volume | VOLUME (0x0C) | 22 | Directe (0-127) |
-| 74 | Brightness | CUTOFF (0x06) | 19 | Directe (0-127) |
-| 71 | Resonance | RESONANCE (0x08) | 20 | >>3 (0-127 → 0-15) |
-| 75 | Sound Ctrl #6 | MODE (CTRL bits 2:1) | 18 | <43=LP, 43-84=BP, >=85=HP |
-| 76 | Sound Ctrl #7 | EN (CTRL bit 0) | 18 | <64=off, >=64=on |
-
-## Tests effectués
-
-### CUTOFF (test unitaire C)
-- ✅ Reset → 80
-- ✅ Écritures 0..127 acceptées
-- ✅ Écritures 128/200/255 ignorées (valeur précédente conservée)
-- ✅ Limites 0 (40 Hz) et 127 (12000 Hz)
-- ✅ Mapping fc(c) = 40·300^(c/127) vérifié numériquement
-
-### VOLUME (test unitaire C)
-- ✅ Reset → 64 (gain unitaire)
-- ✅ Écritures 0..127 acceptées
-- ✅ Écritures 128/200/255 ignorées
-- ✅ Offset +14 et suivants non définis (lecture 0)
-- ✅ Calcul gain Q1.23 : v<<17 → gain=v/64 vérifié
-
-### Non-régression
-- ✅ Tests CUTOFF passent après ajout VOLUME
-- ✅ Compilation projet complet (CMake + SDL2) sans erreur
-- ✅ MIDISYN.TOS régénéré (1004 bytes, nouveau label cc_vol)
-
-## Divergences spec / implémentation
-
-**Aucune divergence connue.**
-
-Points d'attention :
-- La spec ne définit pas de valeur de reset pour CUTOFF. Choix : 80 (≈1,45 kHz), équivalent fréquentiel de l'ancien défaut 160:/255.
-- La capture atomique du triplet repose sur le verrou SDL audio (`SDL_LockAudioDevice`) qui garantit l'exclusion mutuelle entre le callback audio et les écritures registres. Sur FPGA, cela devra être implémenté par un registre shadow capturé à la frontière d'échantillon.
-
-## Fichiers modifiés
-
-| Fichier | Modifications |
-|---------|---------------|
-| `include/at2150.h` | REG_VOLUME, VOLUME_MAX, DEFAULT_VOLUME, CUTOFF_MAX, DEFAULT_CUTOFF=80, prototype capture avec volume |
-| `machine/audio.c` | LUTs 128 entrées, mapping /127, champ volume, gain DSP, read/write VOLUME, captures avec volume |
-| `shell/ui.c` | Commande `vol`, status avec volume, captures mise à jour |
-| `build_midisyn.py` | CC7→VOLUME (select 22), CC74 sans ×2, DEFAULT_CUTOFF=80 |
-
----
+Révision spec : **0.2** (validée par le propriétaire le 20/12/2026).
+Les sections rev 0.1 (arithmétique Q1.23, interface à sélecteurs YM 18–22,
+« tests unitaires C » disparus) ont été retirées le 21/12/2026 lors de la
+passe de consolidation M1/M2-bis ; elles subsistent dans l'historique git.
 
 # Chantier de conformité spec rev 0.2 (20/12/2026) — C1 à C6
 
@@ -101,6 +20,9 @@ le propriétaire AVANT tout changement de code (C0), conversion d'entrée
 - Offsets vérifiés dans `include/at2150.h` : CTRL = +$04, STATUS = +$0A ✓.
 - Preuve : mini-TOS `wraptest` (lecture ET écriture via sélecteur 16 →
   registre YM 0, traces identiques `present on`/`off`) + suite MIDISYN.
+  **Rendu reproductible en M1/M2-bis** : générateur versionné dans
+  `build_tos_tests.py` + test automatisé `tools/test_wraptest.py`
+  (décisivité vérifiée par mutation temporaire du décodage 4 bits).
 
 ## C2 — Baseline YM2149 (spec 3.6)
 - Divideur tone : `>= p` (demi-période = TP pas → fT = 125000/TP ; ex. TP=478
@@ -180,3 +102,38 @@ le propriétaire AVANT tout changement de code (C0), conversion d'entrée
    indépendant Python ; référence Hatari = niveau registres.
 3. Le verrou SDL audio assure l'exclusion mutuelle hôte ; sur FPGA, registre
    shadow capturé à la frontière d'échantillon (spec 5.8) — à implémenter en M3.
+
+---
+
+# Passe de consolidation M1/M2-bis (21/12/2026)
+
+Comble les écarts de couverture de tests constatés lors de la clôture
+formelle M1/M2, sans changement de comportement de l'émulateur :
+
+- **Tests automatisés ajoutés** — `tools/test_at2150_regs.py` (17 contrôles) :
+  relecture des valeurs de reset (spec 3.2 : CTRL=0, CUTOFF=80, RES=0,
+  VOL=64, CLIP=0), ID=$50/REV=$01, STATUS bit0 = miroir de CTRL.EN (4.5)
+  sur bascules EN, écritures 128..255 ignorées sur CUTOFF/VOLUME (5.2/4.10,
+  valeur précédente conservée), ID/REV en lecture seule, et transition
+  EN 0→1 avec reset des intégrateurs (3.4) vérifiée en PCM contre le modèle
+  SVF flottant indépendant (écart mesuré 1 LSB ; variante sans reset :
+  1543 LSB — décisivité démontrée).
+- **Infrastructure de test côté émulateur** (aucun changement de comportement) :
+  commande shell `at2150 poke <offset> <val>` (écriture brute via
+  `at2150_write_w` sans clamp — les commandes `cutoff`/`vol` clampent leur
+  argument) et capture `at2150 capenswitch` → `at2150_capture_enswitch_raw`
+  (`machine/audio.c`, `include/at2150.h`, `shell/ui.c`) ; `render_std_program`
+  étendu aux événements EN (vecteurs golden C5 vérifiés byte-identiques
+  avant/après par SHA256).
+- **wraptest versionné** : `build_tos_tests.py` émet `wraptest.tos` ;
+  `tools/test_wraptest.py` l'exécute sous EmuTOS present on/off — PASS dans
+  les deux cas (code résultat dans le registre YM 14, la console GEMDOS
+  n'atteignant pas le PTY en headless), traces YM identiques, aucune
+  écriture MMIO $FF8900. Décisivité vérifiée par mutation temporaire
+  (décodage 5 bits → échec code 0xF1).
+- **MANIFEST figé** : `tools/gen_ref_vectors.py` distingue le seuil PASS du
+  test (8 LSB) de l'écart mesuré (1 LSB, tableau), ajoute les empreintes
+  SHA256 des 25 vecteurs `.raw` (les `.raw` restent hors git — `*.raw` dans
+  `.gitignore` — les SHA256 figent la référence pour le cross-check FPGA en
+  M3), et son template est déterministe (2 régénérations byte-identiques) ;
+  nouveau mode `--check` (vérification sans régénérer).

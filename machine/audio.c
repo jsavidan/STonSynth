@@ -1191,9 +1191,13 @@ int at2150_capture_mode_raw(const char *path,
  * 250 ms, EP = 0x0700, volume enveloppe). shape = forme d'enveloppe écrite
  * dans le registre 13 à chaque note. Si switch_at >= 0, le MODE bascule
  * LP -> HP à l'échantillon switch_at SANS toucher EN ni les intégrateurs
- * (transition de MODE, spec rev 0.2 section 4.4). L'état du filtre est
+ * (transition de MODE, spec rev 0.2 section 4.4). Si en_off_at/en_on_at
+ * >= 0, EN est coupé à l'échantillon en_off_at (bypass strict) puis réarmé
+ * à en_on_at — la boucle de rendu réinitialise alors les intégrateurs
+ * (transition EN 0->1, spec rev 0.2 section 3.4). L'état du filtre est
  * porté par at2150_state.ctrl, positionné par l'appelant. */
-static int render_std_program(FILE *f, uint8_t shape, long switch_at)
+static int render_std_program(FILE *f, uint8_t shape, long switch_at,
+                              long en_off_at, long en_on_at)
 {
     static const uint16_t notes[4] = { 478, 379, 319, 239 };
     int16_t buf[1024];
@@ -1221,9 +1225,25 @@ static int render_std_program(FILE *f, uint8_t shape, long switch_at)
                                               | (AT2150_MODE_HP << AT2150_CTRL_MODE_SHIFT));
                 switch_at = -1;
             }
+            if (en_off_at >= 0 && pos == en_off_at) {
+                /* EN 1->0 : bypass strict à partir de cet échantillon. */
+                at2150_state.ctrl = (uint8_t)(at2150_state.ctrl & ~AT2150_CTRL_EN_MASK);
+                en_off_at = -1;
+            }
+            if (en_on_at >= 0 && pos == en_on_at) {
+                /* EN 0->1 : ym_render_samples réinitialise les intégrateurs
+                 * au premier échantillon filtré (spec 3.4). */
+                at2150_state.ctrl = (uint8_t)(at2150_state.ctrl | AT2150_CTRL_EN_MASK);
+                en_on_at = -1;
+            }
             int chunk = rem > 1024 ? 1024 : rem;
-            if (switch_at >= 0 && pos < switch_at && pos + chunk > switch_at)
-                chunk = (int)(switch_at - pos);   /* ne pas depasser la bascule */
+            /* ne pas depasser le prochain evenement planifie */
+            long next = -1;
+            if (switch_at > pos) next = switch_at;
+            if (en_off_at > pos && (next < 0 || en_off_at < next)) next = en_off_at;
+            if (en_on_at > pos && (next < 0 || en_on_at < next)) next = en_on_at;
+            if (next > pos && pos + chunk > next)
+                chunk = (int)(next - pos);
             ym_render_samples(buf, chunk);
             fwrite(buf, sizeof(int16_t), (size_t)chunk, f);
             pos += chunk;
@@ -1235,7 +1255,20 @@ static int render_std_program(FILE *f, uint8_t shape, long switch_at)
     ym_write_reg_unlocked(7, 0xFF);
     int rem = tail_samples;
     while (rem > 0) {
+        if (en_off_at >= 0 && pos == en_off_at) {
+            at2150_state.ctrl = (uint8_t)(at2150_state.ctrl & ~AT2150_CTRL_EN_MASK);
+            en_off_at = -1;
+        }
+        if (en_on_at >= 0 && pos == en_on_at) {
+            at2150_state.ctrl = (uint8_t)(at2150_state.ctrl | AT2150_CTRL_EN_MASK);
+            en_on_at = -1;
+        }
         int chunk = rem > 1024 ? 1024 : rem;
+        long next = -1;
+        if (en_off_at > pos) next = en_off_at;
+        if (en_on_at > pos && (next < 0 || en_on_at < next)) next = en_on_at;
+        if (next > pos && pos + chunk > next)
+            chunk = (int)(next - pos);
         ym_render_samples(buf, chunk);
         fwrite(buf, sizeof(int16_t), (size_t)chunk, f);
         pos += chunk;
@@ -1268,7 +1301,7 @@ int at2150_capture_shape_raw(const char *path, uint8_t shape)
         }
         return -1;
     }
-    render_std_program(f, shape & 0x0f, -1);
+    render_std_program(f, shape & 0x0f, -1, -1, -1);
     fclose(f);
 
     if (ym_state.dev != 0) {
@@ -1313,7 +1346,7 @@ int at2150_capture_modeswitch_raw(const char *path, uint8_t cutoff,
         }
         return -1;
     }
-    render_std_program(f, 0x09, switch_at);
+    render_std_program(f, 0x09, switch_at, -1, -1);
     fclose(f);
 
     if (ym_state.dev != 0) {
@@ -1323,6 +1356,54 @@ int at2150_capture_modeswitch_raw(const char *path, uint8_t cutoff,
     return 0;
 #else
     (void)path; (void)cutoff; (void)resonance; (void)volume; (void)switch_at;
+    return -1;
+#endif
+}
+
+/* Capture filtrée (LP) du programme standard avec transition EN 0->1 :
+ * EN est coupé à l'échantillon off_at (bypass strict sur [off_at, on_at))
+ * puis réarmé à on_at — ym_render_samples réinitialise alors les
+ * intégrateurs (spec rev 0.2 section 3.4). Sert au test automatisé de la
+ * passe M1/M2-bis (tools/test_at2150_regs.py). */
+int at2150_capture_enswitch_raw(const char *path, uint8_t cutoff,
+                                uint8_t resonance, uint8_t volume,
+                                long off_at, long on_at)
+{
+#ifdef STONSYNTH_HAS_SDL2
+    FILE *f;
+    ym_audio_init_once();
+    if (ym_state.dev != 0) {
+        SDL_PauseAudioDevice(ym_state.dev, 1);
+        SDL_LockAudioDevice(ym_state.dev);
+    }
+    ym_reset_for_capture();
+    at2150_reset();
+
+    at2150_state.resonance = (uint8_t)(resonance & 0x0fu);
+    at2150_state.cutoff    = (uint8_t)(cutoff & 0x7fu);
+    at2150_state.volume    = (uint8_t)(volume & 0x7fu);
+    at2150_state.ctrl      = (uint8_t)(AT2150_CTRL_EN_MASK |
+                                       (AT2150_MODE_LP << AT2150_CTRL_MODE_SHIFT));
+
+    f = fopen(path, "wb");
+    if (!f) {
+        if (ym_state.dev != 0) {
+            SDL_UnlockAudioDevice(ym_state.dev);
+            SDL_PauseAudioDevice(ym_state.dev, 0);
+        }
+        return -1;
+    }
+    render_std_program(f, 0x09, -1, off_at, on_at);
+    fclose(f);
+
+    if (ym_state.dev != 0) {
+        SDL_UnlockAudioDevice(ym_state.dev);
+        SDL_PauseAudioDevice(ym_state.dev, 0);
+    }
+    return 0;
+#else
+    (void)path; (void)cutoff; (void)resonance; (void)volume;
+    (void)off_at; (void)on_at;
     return -1;
 #endif
 }

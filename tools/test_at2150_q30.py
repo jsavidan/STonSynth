@@ -49,7 +49,7 @@ def clean_ansi(text):
     return text.replace('\r', '\n')
 
 
-def run_config(commands, timeout=120.0, wait_for=None):
+def run_config(commands, timeout=120.0, wait_for=None, env_extra=None):
     """Lance stonsynth -n -f <cfg> et capture la console PTY."""
     cfg = tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False)
     for c in commands:
@@ -57,6 +57,8 @@ def run_config(commands, timeout=120.0, wait_for=None):
     cfg.close()
     env = dict(os.environ)
     env.update({'TERM': 'xterm', 'LINES': '50', 'COLUMNS': '200'})
+    if env_extra:
+        env.update(env_extra)
     master, slave = pty.openpty()
     import fcntl
     import termios

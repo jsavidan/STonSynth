@@ -101,6 +101,11 @@ int at2150_capture_shape_raw(const char *path, uint8_t shape);
 int at2150_capture_modeswitch_raw(const char *path, uint8_t cutoff,
                                   uint8_t resonance, uint8_t volume,
                                   long switch_at);
+/* Transition EN 0->1 avec reset des intégrateurs (spec rev 0.2 section 3.4) —
+ * test automatisé de la passe M1/M2-bis (tools/test_at2150_regs.py) */
+int at2150_capture_enswitch_raw(const char *path, uint8_t cutoff,
+                                uint8_t resonance, uint8_t volume,
+                                long off_at, long on_at);
 
 #ifdef __cplusplus
 }
